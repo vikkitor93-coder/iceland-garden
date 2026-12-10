@@ -1,0 +1,1304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reykjavik garden calendar</title>
+<meta name="claude:search" content="An interactive year-round garden calendar for feeding 2.5 people from one plot in Reykjavik, Iceland. Switch between day, week, month and year views to see when to till, sow, tend, harvest and store each crop, and click any crop or land block for its area, yield, calories, nutrients, time, cost, fertilizer and pests. Styled like a field almanac with a to-scale land map. Also called a self-sufficiency planner or crop planting calendar.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Field almanac: ash paper, basalt ink, lava accent. Layout: header tiles, calendar, to-scale land map, crop ranking, slide-in crop panel. */
+:root{--bg:#eceee7;--surface:#f7f8f3;--ink:#17221c;--muted:#58675d;--line:#d2d8cb;--lava:#c2461d;--moss:#3f6a38;
+--c-prep:#8b6b3d;--c-sow:#4c8a3c;--c-tend:#2f8190;--c-harvest:#cf9519;--c-preserve:#8a4d7a;--c-cover:#8c9c8c;--c-indoor:#c2527a;
+--f-d:"Bricolage Grotesque",system-ui,sans-serif;--f-b:"Hanken Grotesk",system-ui,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111915;--surface:#192420;--ink:#e7eee6;--muted:#9aaa9e;--line:#2b3a32;--lava:#ee7b50;--moss:#7fb36f;
+--c-prep:#c39b60;--c-sow:#7cbb66;--c-tend:#5fb4c2;--c-harvest:#ebbb3d;--c-preserve:#cb8abb;--c-cover:#74867a;--c-indoor:#e98aab;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#111915;--surface:#192420;--ink:#e7eee6;--muted:#9aaa9e;--line:#2b3a32;--lava:#ee7b50;--moss:#7fb36f;
+--c-prep:#c39b60;--c-sow:#7cbb66;--c-tend:#5fb4c2;--c-harvest:#ebbb3d;--c-preserve:#cb8abb;--c-cover:#74867a;--c-indoor:#e98aab;color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0}body{background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--f-b);font-variant-numeric:tabular-nums}
+h1,h2,h3{font-family:var(--f-d);text-wrap:balance;margin:0}button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--lava);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+.top{padding:36px 0 22px;border-bottom:1px solid var(--line)}
+.eyebrow{font:600 12px/1 var(--f-b);letter-spacing:.14em;text-transform:uppercase;color:var(--lava);margin:0 0 12px}
+.top h1{font-size:clamp(34px,6vw,64px);line-height:.98;font-weight:800;letter-spacing:-.02em;max-width:14ch}
+.top p.lede{max-width:62ch;color:var(--muted);margin:14px 0 0;font-size:17px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:26px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi b{display:block;font:700 26px/1.1 var(--f-d)}.kpi span{font-size:13px;color:var(--muted)}
+.kpi.warn b{color:var(--lava)}
+</style>
+<header class="top"><div class="wrap">
+<p class="eyebrow">Reykjavik · 64°N · 2.5 people · one plot</p>
+<h1>The garden that feeds the house</h1>
+<p class="lede">When to till, sow, tend, harvest and store every crop across the year. Click any crop, bar or block on the land for its yield, calories, nutrients, time, cost, fertilizer and pests.</p>
+<div class="kpis" id="kpis"></div>
+</div></header>
+
+<style>
+section.blk{padding:34px 0 8px}
+.blk h2{font-size:clamp(24px,3.4vw,34px);font-weight:700;letter-spacing:-.01em}
+.blk .sub{color:var(--muted);margin:6px 0 18px;max-width:70ch}
+.bar-controls{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-bottom:12px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;background:var(--surface);overflow:hidden}
+.seg button{border:0;background:none;padding:8px 16px;font-weight:600;font-size:14px;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.nav{display:inline-flex;align-items:center;gap:6px}
+.nav button,.chip{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 12px;font-size:14px;font-weight:600}
+.nav .lbl{font:700 20px var(--f-d);min-width:11ch;text-align:center}
+.nav input{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:6px 8px;font:inherit;font-size:14px}
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.legend .chip{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;font-size:13px}
+.legend .chip i{width:12px;height:12px;border-radius:3px;background:var(--tc)}
+.legend .chip[aria-pressed="false"]{opacity:.45;text-decoration:line-through}
+.legend label{font-size:13px;color:var(--muted);display:inline-flex;gap:6px;align-items:center}
+.t-prep{--tc:var(--c-prep)}.t-sow{--tc:var(--c-sow)}.t-tend{--tc:var(--c-tend)}.t-harvest{--tc:var(--c-harvest)}.t-preserve{--tc:var(--c-preserve)}.t-cover{--tc:var(--c-cover)}.t-indoor{--tc:var(--c-indoor)}
+.panelbox{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}
+</style>
+<section class="blk" id="cal"><div class="wrap">
+<h2>Calendar</h2>
+<p class="sub">Dates repeat every year. The shaded band is the plan's frost-free window, 20 May to 9 October. Hours are the household total.</p>
+<div class="bar-controls">
+<div class="seg" role="group" aria-label="Calendar view" id="views">
+<button data-view="day" aria-pressed="false">Day</button><button data-view="week" aria-pressed="false">Week</button><button data-view="month" aria-pressed="false">Month</button><button data-view="year" aria-pressed="true">Year</button></div>
+<div class="nav"><button id="prev" aria-label="Previous">&larr;</button><span class="lbl" id="navlbl"></span><button id="next" aria-label="Next">&rarr;</button>
+<input type="date" id="jump" aria-label="Jump to date"></div>
+</div>
+<div class="legend" id="legend"></div>
+<div id="calview"></div>
+</div></section>
+
+<style>
+.g-head,.g-row{display:flex;align-items:stretch}
+.g-lab{width:var(--lab);flex:none;text-align:left;border:0;background:none;padding:0 8px 0 0;display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gantt{--lab:150px;position:relative;overflow-x:auto}
+.g-inner{min-width:760px;position:relative}
+.g-months{display:grid;flex:1;font:600 12px var(--f-b);color:var(--muted)}
+.g-months button{border:0;border-left:1px solid var(--line);background:none;text-align:left;padding:2px 0 6px 4px;color:inherit;font:inherit}
+.g-months button:hover{color:var(--lava)}
+.g-body{position:relative}
+.g-over{position:absolute;left:var(--lab);right:0;top:0;bottom:0;pointer-events:none}
+.g-over .ml{position:absolute;top:0;bottom:0;border-left:1px solid var(--line)}
+.g-over .ff{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--c-sow) 11%,transparent);border-left:2px dashed var(--c-sow);border-right:2px dashed var(--c-sow)}
+.g-row{border-top:1px solid var(--line);position:relative}
+.g-row.sel{background:color-mix(in srgb,var(--lava) 10%,transparent)}
+.g-row .g-lab:hover{color:var(--lava)}
+.g-track{position:relative;flex:1}
+.bar{position:absolute;height:10px;border-radius:3px;background:var(--tc);cursor:pointer;min-width:3px}
+.bar.t-cover{background:repeating-linear-gradient(135deg,var(--tc) 0 3px,transparent 3px 6px);outline:1px solid var(--tc);outline-offset:-1px}
+.ffl{position:absolute;bottom:3px;font:600 11px var(--f-b);color:var(--c-sow);white-space:nowrap}
+.g-body{padding-bottom:20px}
+.chart{margin-top:18px}.chart h3{font-size:17px;margin-bottom:8px}.chart svg{width:100%;height:auto;display:block}
+.chart text{fill:var(--muted);font:600 11px var(--f-b)}
+.chart .hb{fill:var(--c-tend)}.chart .dl{fill:none;stroke:var(--c-harvest);stroke-width:2.5}
+.chart .key{display:flex;gap:16px;font-size:13px;color:var(--muted);margin-top:4px}
+@media (max-width:640px){.gantt{--lab:104px}}
+</style>
+<style>
+.mgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.mgrid .wd{font:600 12px var(--f-b);color:var(--muted);text-align:center;padding:4px 0}
+.cell{min-height:104px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:5px;text-align:left;display:flex;flex-direction:column;gap:3px;min-width:0}
+.cell.out{opacity:.4}.cell:hover{border-color:var(--lava)}
+.cell .dn{font:700 13px var(--f-d)}
+.cell.ff{background:color-mix(in srgb,var(--c-sow) 9%,var(--surface))}
+.pips{display:flex;gap:3px;flex-wrap:wrap}.pips i{width:8px;height:8px;border-radius:2px;background:var(--tc)}
+.ev{font-size:11px;line-height:1.2;border-left:3px solid var(--tc);padding:1px 0 1px 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev.fr{border-color:var(--lava);font-weight:700}
+.msum{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.msum .chip{font-weight:500;font-size:13px;border-left:4px solid var(--tc);display:inline-flex;gap:6px}
+.sumrow{display:flex;flex-wrap:wrap;gap:18px;color:var(--muted);font-size:14px;margin-bottom:10px}.sumrow b{color:var(--ink)}
+@media (max-width:760px){.cell{min-height:58px}.cell .ev{display:none}}
+</style>
+<style>
+.wgrid{display:grid;grid-template-columns:repeat(7,minmax(150px,1fr));gap:8px;overflow-x:auto;padding-bottom:6px}
+.wcol{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:5px;min-width:0}
+.wcol.ff{background:color-mix(in srgb,var(--c-sow) 8%,var(--surface))}
+.wcol>button.wh{border:0;background:none;text-align:left;font:700 15px var(--f-d);padding:0}
+.wcol .wm{font-size:12px;color:var(--muted)}
+.ent{display:block;width:100%;text-align:left;border:0;border-left:4px solid var(--tc);background:color-mix(in srgb,var(--tc) 9%,var(--bg));border-radius:4px;padding:4px 7px;font-size:12.5px;line-height:1.3}
+.ent b{display:flex;gap:6px;align-items:center;font-size:12.5px}
+.ent small{display:block;color:var(--muted);font-size:12px}
+.ent .tag{margin-left:auto;font:700 10px var(--f-b);text-transform:uppercase;letter-spacing:.06em;color:var(--lava)}
+.dgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.dtiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.dtiles div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.dtiles b{display:block;font:700 22px var(--f-d)}.dtiles span{font-size:12.5px;color:var(--muted)}
+.dgrp h3{font-size:15px;margin:10px 0 6px}.dgrp .ent{margin-bottom:5px;font-size:14px}.dgrp .ent b{font-size:14px}
+</style>
+
+<style>
+.maprow{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr);gap:22px;align-items:start}
+@media (max-width:900px){.maprow{grid-template-columns:1fr}}
+svg.map{width:100%;height:auto;display:block;border-radius:10px;background:var(--surface);border:1px solid var(--line)}
+.map [data-crop]{cursor:pointer}.map .cl{transition:opacity .15s}
+.map text{font-weight:700;fill:#fff;stroke:rgba(0,0,0,.55);stroke-width:.3px;paint-order:stroke;pointer-events:none}
+.mlist{display:flex;flex-direction:column;gap:2px}
+.mlist button{display:flex;align-items:center;gap:9px;border:0;background:none;text-align:left;padding:6px 8px;border-radius:6px;font-size:14px}
+.mlist button:hover,.mlist button.sel{background:color-mix(in srgb,var(--lava) 12%,transparent)}
+.mlist .a{margin-left:auto;color:var(--muted);font-size:13px}.mlist .sw{width:14px;height:14px;border-radius:3px;flex:none}
+.cap{font-size:13px;color:var(--muted);margin-top:8px}
+</style>
+<style>
+.viewer{position:relative;height:min(74vh,660px);min-height:440px;border-radius:14px;overflow:hidden;background:#9fc3e3;border:1px solid var(--line);user-select:none;-webkit-user-select:none;color:#fff}
+.viewer canvas{width:100%;height:100%;display:block;touch-action:pan-y}
+.viewer.walk canvas{touch-action:none}
+.viewer.full{position:fixed;inset:0;height:100dvh;min-height:0;border-radius:0;z-index:35;border:0}
+.v-top{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:8px;align-items:flex-start;pointer-events:none}
+.v-top>*{pointer-events:auto}
+.v-info{background:rgba(12,20,15,.64);border-radius:10px;padding:7px 11px;font-size:13px;line-height:1.3;max-width:min(62%,430px)}
+.v-info b{font-family:var(--f-d);font-size:15px}
+.vb-exit{display:none;background:rgba(12,20,15,.7);border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:10px;padding:9px 14px;font-weight:700;min-height:44px}
+.viewer.walk .vb-exit{display:block}
+.v-enter{position:absolute;left:50%;bottom:112px;transform:translateX(-50%);background:var(--lava);color:#fff;border:0;border-radius:999px;padding:14px 26px;font:700 17px var(--f-b);min-height:52px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.viewer.walk .v-enter{display:none}
+.v-msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(12,20,15,.75);font-weight:600}
+.v-time{position:absolute;left:0;right:0;bottom:0;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(8,14,10,.82) 30%);display:flex;flex-direction:column;gap:0}
+.v-row{display:flex;align-items:center;gap:10px}
+.v-row .dl{font:700 15px var(--f-d);min-width:6.5ch;text-align:right}
+.v-row input[type=range]{flex:1;height:44px;accent-color:var(--lava);min-width:0;margin:0}
+.v-row button{min-width:48px;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.5);background:rgba(20,30,24,.6);color:#fff;font:700 13px var(--f-b);padding:0 10px}
+.v-mo{display:grid;grid-template-columns:repeat(12,1fr);font-size:10px;color:rgba(255,255,255,.8);margin:-6px 0 0 66px;padding-right:calc(6.5ch + 70px + 20px)}
+.joy{position:absolute;left:18px;bottom:calc(122px + env(safe-area-inset-bottom));width:136px;height:136px;border-radius:50%;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.55);touch-action:none;display:none}
+.joy i{position:absolute;left:50%;top:50%;width:58px;height:58px;border-radius:50%;background:rgba(255,255,255,.7);transform:translate(-50%,-50%);pointer-events:none}
+.v-btns{position:absolute;right:14px;bottom:calc(122px + env(safe-area-inset-bottom));display:none;flex-direction:column;gap:10px;align-items:flex-end}
+.v-btns .r{display:flex;gap:10px}
+.v-btns button{width:66px;height:66px;border-radius:50%;border:2px solid rgba(255,255,255,.65);background:rgba(20,30,24,.6);color:#fff;font:700 12px/1.1 var(--f-b);padding:0;touch-action:none}
+.v-btns button[aria-pressed="true"]{background:var(--lava)}
+.viewer.walk .joy{display:block}.viewer.walk .v-btns{display:flex}
+.v-mini{position:absolute;top:62px;right:10px;width:128px;border:2px solid rgba(255,255,255,.6);border-radius:8px;overflow:hidden;display:none;background:#fff}
+.viewer.walk .v-mini{display:block}
+.v-mini svg{display:block;width:100%;height:auto;border:0;border-radius:0}
+.v-mini b{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;background:var(--lava);border:2px solid #fff;border-radius:50%}
+@media (max-width:480px){.v-info{max-width:58%;font-size:12px}.v-mo{margin-left:58px}}
+</style>
+<section class="blk" id="walk"><div class="wrap">
+<h2>Walk the land in 3D</h2>
+<p class="sub">Drag the timeline to watch the year pass: seedlings sprout, grain ripens, beds are lifted, leaves turn and snow arrives. Press Enter 3D walk to stroll the plot with thumb controls, and tap any bed to open its details.</p>
+<div class="viewer" id="v3d">
+<canvas aria-label="3D view of the garden"></canvas>
+<div class="v-top"><button class="vb-exit" id="v-exit">Exit walk</button><div class="v-info" id="v-info">Loading the garden…</div></div>
+<div class="v-mini" id="v-mini"><svg class="map" id="v-mm"></svg><b id="v-dot"></b></div>
+<div class="v-msg" id="v-msg" style="display:none"></div>
+<button class="v-enter" id="v-enter">Enter 3D walk</button>
+<div class="joy" id="joy" aria-label="Walk joystick"><i id="joyk"></i></div>
+<div class="v-btns"><div class="r"><button id="b-jump">Jump</button><button id="b-run" aria-pressed="false">Run</button></div><div class="r"><button id="b-light">Midday</button><button id="b-bird" aria-pressed="false">Bird's-eye</button></div><div class="r"><button id="b-gate">Back to gate</button></div></div>
+<div class="v-time"><div class="v-row"><button id="t-play" aria-label="Play the year">&#9654;</button><input type="range" id="t-range" min="1" max="365" value="209" aria-label="Day of the year"><span class="dl" id="t-date"></span><button id="t-speed">1 wk/s</button></div>
+<div class="v-mo"><span>J</span><span>F</span><span>M</span><span>A</span><span>M</span><span>J</span><span>J</span><span>A</span><span>S</span><span>O</span><span>N</span><span>D</span></div></div>
+</div>
+</div></section>
+
+<section class="blk" id="land"><div class="wrap">
+<h2>The land, to scale</h2>
+<p class="sub">About 4,260 m² (roughly 72 m by 59 m). Block sizes are proportional to the plan's areas. Positions are a schematic layout, not a survey.</p>
+<div class="maprow"><div><svg class="map" id="bigmap" role="img" aria-label="Land map"></svg><p class="cap">The windbreak is drawn as a band round the plot (450 m²). Laid out to scale with walkable paths, headlands and a main path, the beds total about 2,860 m² against the 3,095 m² in the plan, so expect a little less crop area or add roughly 8% more land. Rotation blocks move each year.</p></div>
+<div class="mlist" id="mlist"></div></div>
+</div></section>
+
+<style>
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.tw table{border-collapse:collapse;width:100%;min-width:860px;font-size:14px}
+.tw th{font:700 12px var(--f-b);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tw td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}.tw tr:last-child td{border-bottom:0}
+.tw tr[data-crop]{cursor:pointer}.tw tr[data-crop]:hover{background:color-mix(in srgb,var(--lava) 8%,transparent)}
+.tw td:first-child{font-weight:700;white-space:nowrap}.tw td:first-child i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
+.needs{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:16px}
+.needs div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.needs h3{font-size:16px;margin-bottom:6px}.needs ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:14px}
+.chart .ib{fill:var(--c-indoor)}
+</style>
+<section class="blk" id="seedlings"><div class="wrap">
+<h2>Indoor seedlings</h2>
+<p class="sub">At 64°N the frost-free window is about 140 days, so slow crops start under lights in February to April and go out after hardening off. Click a row for the crop.</p>
+<div class="tw" id="seedtable"></div>
+<div class="chart"><h3>Module trays on the racks, by month</h3><svg id="seedchart" viewBox="0 0 720 170" role="img" aria-label="Trays in use by month, peaking at 37 in April"></svg>
+<div class="key"><span><b style="color:var(--c-indoor)">■</b> Trays on the racks at the busiest day of each month (40-cell trays; pots counted as trays)</span></div></div>
+<div class="needs" id="seedneeds"></div>
+</div></section>
+
+<style>
+.stack{display:flex;height:46px;border-radius:8px;overflow:hidden;border:1px solid var(--line);position:relative;margin:14px 0 4px}
+.stack button{border:0;border-right:2px solid var(--surface);padding:0;height:100%;min-width:2px}
+.stack button:hover,.stack button.sel{filter:brightness(1.12);outline:3px solid var(--lava);outline-offset:-3px}
+.mark{position:absolute;top:-4px;bottom:-4px;border-left:2px dashed var(--ink);pointer-events:none}
+.markl{font-size:12px;color:var(--muted);display:flex;justify-content:space-between}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:18px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;text-align:left;display:flex;flex-direction:column;gap:6px;border-top:5px solid var(--cc)}
+.card:hover,.card.sel{border-color:var(--lava);border-top-color:var(--cc)}
+.card h3{font-size:18px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card .m{font-size:13px;color:var(--muted)}
+.meter{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.meter i{display:block;height:100%;background:var(--cc)}
+.pill{font:700 11px var(--f-b);text-transform:uppercase;letter-spacing:.06em;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.pill.High{color:var(--lava);border-color:var(--lava)}.pill.Medium{color:var(--c-harvest);border-color:var(--c-harvest)}.pill.Low{color:var(--moss);border-color:var(--moss)}
+footer{padding:36px 0 60px;color:var(--muted);font-size:13px;max-width:80ch}
+footer a{color:var(--lava)}
+</style>
+<section class="blk" id="crops"><div class="wrap">
+<h2>Where the calories come from</h2>
+<p class="sub">Household need is 2.19 million kcal a year. The plan grows about 111% of that in a normal year and 78% if every yield is 30% low.</p>
+<div class="stack" id="stack"></div>
+<div class="markl"><span>0%</span><span>Dashed line: 100% of need</span><span>115%</span></div>
+<div class="cards" id="cards"></div>
+</div></section>
+<div class="wrap"><footer>All yields, hours, costs, fertilizer rates and pest lists are planning estimates for a sheltered Reykjavik site, not guarantees. Beans and oilseed have no Icelandic yield data and need a trial year. Costs are in Icelandic króna, not quotes. Daylight is approximate. Run a soil test before buying fertilizer. Companion plan document: <a href="https://claude.ai/artifact/DLZX98zJ7jQ7a7QcLJ9nBx">Reykjavik food self-sufficiency garden plan</a>.</footer></div>
+
+<style>
+.scrim{position:fixed;inset:0;background:rgba(10,15,12,.5);opacity:0;pointer-events:none;transition:opacity .2s;z-index:40}
+.scrim.open{opacity:1;pointer-events:auto}
+.panel{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--bg);border-left:1px solid var(--line);z-index:50;transform:translateX(102%);transition:transform .25s;overflow-y:auto;box-shadow:-12px 0 40px rgba(0,0,0,.2)}
+.panel.open{transform:none}
+.ph{position:sticky;top:0;background:var(--bg);padding:16px 18px 10px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:flex-start;z-index:2;border-top:6px solid var(--cc,var(--lava))}
+.ph h2{font-size:28px;font-weight:800;flex:1;line-height:1.05}.ph .close{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 12px;font-weight:600}
+.pb{padding:14px 18px 40px;display:flex;flex-direction:column;gap:18px}
+.ptiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.ptiles div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.ptiles b{display:block;font:700 21px/1.15 var(--f-d)}.ptiles span{font-size:12.5px;color:var(--muted)}.ptiles small{display:block;font-size:12px;color:var(--muted)}
+.pb h3{font-size:15px;letter-spacing:.02em;margin-bottom:6px;text-transform:uppercase;color:var(--muted)}
+.pb ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px}
+.tl{position:relative;height:24px;background:var(--surface);border:1px solid var(--line);border-radius:6px;margin-bottom:6px}
+.tl .bar{height:8px;top:4px}.tl .ml{position:absolute;top:0;bottom:0;border-left:1px solid var(--line)}
+.tlm{display:grid;grid-template-columns:repeat(12,1fr);font-size:10.5px;color:var(--muted);margin-bottom:10px}
+.stl{display:flex;flex-direction:column;gap:6px}
+.stl div{border-left:4px solid var(--tc);padding:2px 0 2px 9px;font-size:14px}.stl small{display:block;color:var(--muted);font-size:12.5px}
+</style>
+<div class="scrim" id="scrim"></div>
+<aside class="panel" id="panel" aria-hidden="true" aria-label="Crop details"></aside>
+
+<script>
+window.SET=(function(){const d={loc:"IS",width:72,sizes:{},people:2.5,kcal:2400,land:4260,vegan:false,fishing:0,layered:false,river:false,riverSide:"E",mirror:false,house:{side:"S",pos:.62},road:{side:"S"},guilds:{}};let s={};try{s=JSON.parse(localStorage.getItem("ig.garden.v1")||"{}")}catch(e){}return Object.assign(d,s,{house:Object.assign(d.house,s.house||{}),road:Object.assign(d.road,s.road||{})})})();
+/* ---------- data ---------- */
+const NEED=2190; // thousand kcal per year
+const MS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const MN=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const HRS=[1,1.5,2.5,4.5,8,8,6.5,8,12,9,3,1.5];
+const CUM=[0,31,59,90,120,151,181,212,243,273,304,334];
+const TYPES={indoor:"Start indoors",prep:"Prepare and till",sow:"Sow and plant",tend:"Tend",harvest:"Harvest",preserve:"Process and store",cover:"Cover and rest"};
+const C=[
+{id:"potato",name:"Potatoes",grp:"Staple",col:"#b98b57",area:650,yld:"1.8 kg/m²",kg:"1,053 kg",kcal:811,pct:37.0,prot:21.1,hrs:380,cost:[95,160],risk:"Low",
+ where:"Largest block. It moves every year and follows a clover rest year, so potatoes never follow potatoes.",
+ nut:["Energy: about 770 kcal/kg, the household's biggest single source","Potassium, vitamin C and vitamin B6","Protein about 2%, 21 kg a year","Resistant starch when cooked and cooled"],
+ fert:["Compost or well-rotted manure, about 5 kg/m² in spring (about 3.2 t for the block)","Potassium from seaweed meal or wood ash","Skip fresh manure and lime: both raise scab risk","About 8–10 g nitrogen/m² in total; confirm with a soil test"],
+ pests:["Late blight in wet summers: cut the haulm if it arrives and lift two weeks later","Common scab on limed or dry soil","Wireworm in new turf: rotate after at least one clover year","Slugs, including the invasive Spanish slug reported in south-west Iceland"],
+ store:"Cure 10 days, then hold at 2–4 °C in a humid cellar.",setup:["Seed potatoes: 170–200 kg, bought locally","Fleece for planting and frost nights"]},
+{id:"barley",name:"Barley",grp:"Staple",col:"#cfae3f",area:500,yld:"0.30 kg/m² grain",kg:"128 kg",kcal:434,pct:19.8,prot:12.8,hrs:330,cost:[38,65],risk:"Medium",
+ where:"Second largest block, sown on the most sheltered, well-drained ground. Straw returns to the beds.",
+ nut:["Energy: about 3,400 kcal/kg of grain","Beta-glucan fibre, B vitamins, magnesium and zinc","Protein about 10%, 13 kg a year","Pairs with beans for a full set of amino acids"],
+ fert:["About 7–10 g nitrogen/m² from compost plus blood or fish meal, worked in before sowing","Phosphorus and potassium from compost; volcanic soils can bind phosphorus, so soil-test first"],
+ pests:["Wind lodging late in the summer: use six-row varieties and sheltered ground","Leaf spots and net blotch in wet seasons","Birds at ripening; sprouting in the ear if harvest is wet","Frost on unripe grain in a cold September"],
+ store:"Dry below 14% moisture before binning. Use the tunnel or a dehydrator in wet autumns. Hull and mill in small batches.",setup:["Seed: about 10 kg of Icelandic six-row barley","Flail or small thresher, winnow, burr mill","Scythe or sickle"],
+ note:"Barley is Iceland's main grain; the national average yield is about 3.1 t/ha, which sets the 0.30 kg/m² figure."},
+{id:"swede",name:"Swede and turnip",grp:"Roots",col:"#a56ea0",area:150,yld:"4.5 kg/m²",kg:"608 kg",kcal:231,pct:10.5,prot:6.1,hrs:90,cost:[15,25],risk:"Low",
+ where:"A cool, open bed. Swede follows potatoes in the rotation.",
+ nut:["Vitamin C, potassium and fibre","Low energy, about 380 kcal/kg: bulk and winter vitamins","Protein about 6 kg a year"],
+ fert:["Compost applied the previous year; fresh manure forks the roots","Boron (borax-based fertilizer) if brown heart shows","Lime if the soil is acidic, against club root"],
+ pests:["Cabbage root fly: fine mesh from sowing to August","Club root in acid soil","Flea beetle on seedlings in dry spells","Slugs"],
+ store:"Cellar at 0–4 °C. Hardy enough to stay mulched in the ground into November.",setup:["Insect mesh, shared with carrots and greens"]},
+{id:"beans",name:"Dry beans (faba, peas)",grp:"Protein and fat",col:"#4f8f6a",area:300,yld:"0.25 kg/m² dry",kg:"68 kg",kcal:230,pct:10.5,prot:17.7,hrs:140,cost:[15,30],risk:"High",
+ where:"After barley in the rotation, since legumes feed the next crop. Needs the warmest, most sheltered spot.",
+ nut:["Protein about 26%, 17.7 kg a year: the largest plant protein source in the plan","Iron, folate and zinc","Energy: about 3,400 kcal/kg dry"],
+ fert:["No nitrogen: the plants fix their own","Inoculate seed if the soil is new to legumes","About 2 kg/m² compost for phosphorus and potassium"],
+ pests:["Black bean aphid: pinch the tops, encourage ladybirds","Chocolate spot fungus in wet weather","Failure to ripen in a cool August: dry cut plants under cover, or freeze green"],
+ store:"Dry fully and keep in sealed jars. Part of a failed crop can be frozen green.",setup:["Seed: about 8 kg faba and peas","Support netting"],
+ note:"No Icelandic yield data found. Treat as a trial crop for two years."},
+{id:"oil",name:"Oilseed (rapeseed, camelina)",grp:"Protein and fat",col:"#8fa63a",area:400,yld:"0.15 kg seed/m²",kg:"22 kg oil",kcal:191,pct:8.7,prot:0,hrs:160,cost:[20,40],risk:"High",
+ where:"After potatoes. Sown thinly on fine, firm soil.",
+ nut:["The household's main plant fat: about 22 kg oil a year, 8,840 kcal/kg","Rapeseed oil carries omega-3 (ALA) and vitamin E","Press cake, about 36 kg, feeds the hens"],
+ fert:["About 10 g nitrogen/m² and extra sulphur: compost plus fish meal","Compost worked in before sowing"],
+ pests:["Flea beetle on seedlings","Pollen beetle at flowering","Birds and pod shatter at harvest","Cabbage root fly"],
+ store:"Press, settle and filter, then keep in dark bottles in a cool place for up to about 12 months.",setup:["Small screw oil press","Seed: about 200 g"],
+ note:"Experimental. Fat is the plan's weakest nutrient, so a trial on 100 m² in year 2 comes first."},
+{id:"carrot",name:"Carrots",grp:"Roots",col:"#d9732a",area:100,yld:"4.0 kg/m²",kg:"360 kg",kcal:148,pct:6.8,prot:3.2,hrs:90,cost:[15,25],risk:"Low",
+ where:"Light, stone-free soil in a block that sits behind mesh.",
+ nut:["Beta-carotene (vitamin A) and fibre","Energy about 410 kcal/kg","Sweeter after frost, so a mulched block stays in the ground"],
+ fert:["Compost from the previous crop; no fresh manure","Light potassium from wood ash"],
+ pests:["Carrot root fly: low mesh barrier or sow after 20 May","Slugs","Splitting after heavy rain"],
+ store:"Cellar in damp sand, plus a mulched block picked from November to March.",setup:["Low insect mesh"]},
+{id:"greens",name:"Kale, cabbage, leeks, chard and salad",grp:"Greens and fruit",col:"#2f7d4f",area:150,yld:"3.0 kg/m² mixed",kg:"382 kg",kcal:115,pct:5.3,prot:11.5,hrs:220,cost:[30,75],risk:"Low",
+ where:"Next to the tunnel for easy picking. Everything is cut or lifted by late October and stored: kale frozen, cabbage fermented, leeks in sand.",
+ nut:["Vitamins K, C and A and folate; calcium and iron from kale","Protein about 11 kg a year","Preserved, not picked fresh: frozen kale and sauerkraut carry the vitamins through winter"],
+ fert:["Heavy feeders: compost about 6 kg/m² plus fish meal","Lime if the soil is acidic, against club root"],
+ pests:["Cabbage root fly: mesh or collars","Slugs, aphids and caterpillars","Club root"],
+ store:"Pick kale and leeks fresh from October to March. Sauerkraut and the freezer take the rest.",setup:["Mesh, brassica collars","LED seedling shelf for March sowings"]},
+{id:"beet",name:"Beetroot",grp:"Roots",col:"#9c2f55",area:60,yld:"3.5 kg/m²",kg:"189 kg",kcal:81,pct:3.7,prot:3.0,hrs:40,cost:[8,15],risk:"Low",
+ where:"Small block between carrots and swede.",
+ nut:["Folate, manganese and dietary nitrate","Energy about 430 kcal/kg","The leaves are an extra green"],
+ fert:["Moderate: compost only","Boron if the cores go hollow; no fresh manure"],
+ pests:["Leaf miner","Slugs on seedlings","Bolting after a cold spring: sow after 20 May"],
+ store:"Cellar, or ferment as kvass and pickles.",setup:[]},
+{id:"squash",name:"Winter squash (tunnel)",grp:"Greens and fruit",col:"#7d6bb0",area:60,yld:"4.0 kg/m²",kg:"216 kg",kcal:65,pct:3.0,prot:2.2,hrs:60,cost:[10,20],risk:"Medium",
+ where:"Inside the polytunnel. After the squash, the tunnel is sown with mâche and spinach so it is never idle.",
+ nut:["Beta-carotene and potassium","Energy about 300 kcal/kg","Keeps all winter once cured"],
+ fert:["Heaviest feeder: manure or compost, about 10 kg/m² in the tunnel"],
+ pests:["Slugs","Powdery mildew in humid tunnels: vent every day","Poor fruit set in cool weather: hand-pollinate"],
+ store:"Cure 10 days warm, then store at 12–15 °C on shelves.",setup:["Polytunnel (shared, about 100 m²)"]},
+{id:"allium",name:"Onions and garlic",grp:"Greens and fruit",col:"#6aa6b0",area:40,yld:"2.5 kg/m²",kg:"90 kg",kcal:36,pct:1.6,prot:1.1,hrs:50,cost:[15,25],risk:"Medium",
+ where:"Small sunny block. Garlic is planted in October and holds the ground all winter.",
+ nut:["Manganese, vitamin C and sulphur compounds","The flavour that makes bulk roots palatable"],
+ fert:["Compost; potash from ash","Garlic planted in October needs no feed until spring"],
+ pests:["Onion fly","Downy mildew in wet summers","Leek rust","Rot after a wet cure"],
+ store:"Cure in the tunnel, braid and hang at 12–15 °C.",setup:["Garlic bulbs: about 4 kg"]},
+{id:"berries",name:"Berries and rhubarb",grp:"Greens and fruit",col:"#b13a3a",area:100,yld:"0.8 kg/m²",kg:"72 kg",kcal:25,pct:1.1,prot:0.6,hrs:70,cost:[10,20],risk:"Low",
+ where:"Perennial beds along the sheltered south side. Planted in year 1, cropping from year 2 or 3.",
+ nut:["Vitamin C and polyphenols","Rhubarb gives early-season vitamin C"],
+ fert:["Compost mulch each spring","Potassium from seaweed"],
+ pests:["Birds: netting","Aphids","Fungal leaf spots","Slugs on strawberries"],
+ store:"Freeze, dry or make jam.",setup:["Bushes and canes, netting"]},
+{id:"hens",name:"Hens (4)",grp:"Protein and fat",col:"#8c8c7a",area:0,map:"infra",yld:"about 800 eggs a year",kg:"800 eggs",kcal:60,pct:2.7,prot:4.8,hrs:90,cost:[0,0],risk:"Low",
+ where:"Coop and run sit in the infrastructure block, next to the compost bays.",
+ nut:["Complete protein, choline and some vitamin D","About 2 µg of vitamin B12 a day for the household, a third of need"],
+ fert:["Fed from garden surplus: oilseed press cake, potatoes, greens, grain screenings","Manure goes to compost and returns to the beds"],
+ pests:["Rodents at the feed store","Predators: cats, gulls, mink","Short winter days cut laying; Icelandic landrace hens are reported to lay well in winter"],
+ store:"Water-glass 100 eggs in summer gluts.",setup:["Coop and run, 150–300 thousand ISK","Public Health Commission permit and neighbours' consent"],
+ note:"Reykjavik requires a permit and neighbours' written consent. A 2014 report put the limit at four hens and no roosters. Confirm the current rule."},
+{id:"seed",name:"Indoor seedling room",grp:"Setup",col:"#d1688a",area:0,map:null,yld:"about 1,500 seedlings",kg:"n/a",kcal:0,pct:0,prot:0,hrs:70,cost:[25,45],risk:"Low",
+ where:"Indoors, in a heated room in the house, outside the plot. Two racks of lit trays, plus a cool bright room for chitting potatoes.",
+ nut:["No calories directly, but every kale, leek, onion, cabbage and squash plant, and the beans' head start, begins here","Winter sprouts and microgreens add fresh vitamins from November to March"],
+ fert:["Peat-free seed compost for sowing, richer compost for pricking out","Feed weekly with diluted seaweed or comfrey once true leaves show"],
+ pests:["Damping-off: clean trays, thin sowings, water from below","Fungus gnats in wet compost","Leggy seedlings from weak light: keep LEDs 10–15 cm above the leaves"],
+ store:"",setup:["Two racks, 1.5 × 0.6 m, four lit tiers each: about 7 m² of tray space","Full-spectrum LED strips on timers, 14–16 hours","Heat mat for squash and onions","About 40 module trays, 20 pots, labels"],
+ note:"Peak use is mid-April, with about 37 trays at once. See the indoor seedling schedule below."},
+{id:"site",name:"Site works (year 1)",grp:"Setup",col:"#6f7f72",area:0,map:"wind",yld:"n/a",kg:"n/a",kcal:0,pct:0,prot:0,hrs:210,cost:[0,0],risk:"Medium",
+ where:"Windbreak around the plot, polytunnel beside the greens, cellar next to the house side.",
+ nut:["No food. The 210 shared hours a year cover compost, the cellar, tools and the windbreak."],
+ fert:["Soil amendments for the first year cost about 0.8–1.6 million ISK and are in the setup budget"],
+ pests:["Willow rust and aphids on the hedge","Wind damage to the tunnel: anchor deep and check each autumn"],
+ store:"",setup:["Polytunnel: 1.2–2.0 million ISK","Windbreak: 0.4–0.7 million ISK","Root cellar: 0.6–1.2 million ISK"]}
+];
+const OTHER={
+ rot:{id:"rot",name:"Green-manure rotation",area:585,col:"#6f8f7a",desc:"One bed in four rests under rye or clover each year, so soil fertility is rebuilt and no bed is bare. The resting blocks rotate round the plot."},
+ paths:{id:"paths",name:"Paths and access",area:465,col:"#bdb6a2",desc:"Permanent paths about 40 cm wide between 1.2 m beds, plus wheelbarrow tracks and the turning space for the walk-behind tractor."},
+ infra:{id:"infra",name:"Cellar, shed, compost and coop",area:250,col:"#8d7f6a",desc:"Root cellar of about 15 m², drying shed, compost bays, the hen coop and run, and the tool store."},
+ wind:{id:"wind",name:"Windbreak",area:450,col:"#4a6b4f",desc:"Willow, birch and alder shelter belt, planted in year 1. Wind is the main crop risk in Reykjavik, so this goes in before any crop."}
+};
+const ALL={};C.forEach(c=>ALL[c.id]=c);Object.values(OTHER).forEach(o=>ALL[o.id]=o);
+/* crop, type, from month, from day, to month, to day, note */
+const ST=[
+["potato","indoor",2,15,3,31,"Chit seed potatoes in shallow crates, bright room at 8–12 °C"],
+["potato","prep",4,10,5,8,"Till or broadfork, then spread compost at 5 kg/m²"],
+["potato","sow",5,10,5,20,"Plant sprouted tubers 35 × 60 cm, cover with fleece"],
+["potato","tend",6,1,8,15,"Earth up twice, weed, check for blight in wet spells"],
+["potato","harvest",9,5,10,8,"Lift on dry days, finish before the first frost"],
+["potato","preserve",10,1,10,12,"Cure 10 days, sort, store at 2–4 °C"],
+["potato","cover",10,9,4,9,"Straw mulch; rye on rows cleared early"],
+["barley","prep",4,15,5,3,"Till, work in compost, rake to a fine seedbed"],
+["barley","sow",5,1,5,20,"Broadcast 20 g/m² when the soil is workable, then roll"],
+["barley","tend",6,1,7,31,"Weed early, check wind damage"],
+["barley","harvest",8,25,9,25,"Cut when the grain is hard, stook to dry"],
+["barley","preserve",9,10,10,20,"Thresh, winnow, dry below 14%, hull, bin"],
+["barley","cover",9,26,4,14,"Stubble, then rye or clover as rest cover"],
+["oil","prep",4,20,5,5,"Till, compost, rake very fine"],
+["oil","sow",5,5,5,20,"Sow thinly at 0.5 g/m², rake in, fleece against flea beetle"],
+["oil","tend",6,1,7,31,"Weed, thin, watch for beetles"],
+["oil","harvest",9,1,9,25,"Cut when pods brown, dry on sheets under cover"],
+["oil","preserve",9,20,10,15,"Thresh, clean, press oil, filter"],
+["oil","cover",9,26,4,19,"Rye or clover as rest cover"],
+["beans","indoor",4,1,4,15,"Start 600 faba and pea plants in deep modules"],["beans","prep",4,5,4,20,"Till lightly, add 2 kg/m² compost"],
+["beans","sow",4,20,5,5,"Sow faba and peas 5 cm deep, fleece over"],
+["beans","tend",5,15,8,20,"Support, pinch tops against aphids, weed"],
+["beans","harvest",8,25,9,25,"Cut stems when pods blacken, finish drying indoors"],
+["beans","preserve",9,15,10,10,"Shell, dry, bin"],
+["beans","cover",9,26,4,4,"Rye as rest cover"],
+["swede","prep",5,10,5,24,"Till, rake, check pH"],
+["swede","sow",5,25,6,15,"Sow in rows, mesh over at once"],
+["swede","tend",6,15,9,15,"Thin, weed, keep mesh on until August"],
+["swede","harvest",9,25,10,15,"Lift for the cellar or leave mulched"],
+["swede","preserve",10,5,10,20,"Trim and store at 0–4 °C"],
+["swede","cover",10,16,5,9,"Mulch or sow rye"],
+["carrot","prep",5,8,5,22,"Till deep, remove stones"],
+["carrot","sow",5,20,6,20,"Sow in three batches, mesh over"],
+["carrot","tend",6,10,9,30,"Thin, weed, water in dry spells"],
+["carrot","harvest",9,20,10,15,"Lift everything before the soil freezes"],
+["carrot","preserve",10,5,10,20,"Pack in damp sand in the cellar (0–2 °C), ferment a batch"],
+["beet","prep",5,8,5,20,"Till, compost lightly"],
+["beet","sow",5,20,6,5,"Sow in rows, thin later"],
+["beet","tend",6,10,9,15,"Thin, weed, check for leaf miner"],
+["beet","harvest",9,20,10,10,"Lift before hard frost"],
+["beet","preserve",10,1,10,15,"Cellar, kvass and pickles"],
+["beet","cover",10,11,5,7,"Mulch or rye"],
+["greens","indoor",3,1,4,15,"Sow kale, cabbage, leeks and salad indoors under LEDs"],["greens","indoor",4,16,5,9,"Prick out, then harden off 7–10 days outdoors"],
+["greens","prep",4,1,5,5,"Compost the beds, fit root-fly mesh"],
+["greens","sow",5,10,6,10,"Plant out under fleece"],
+["greens","tend",6,1,8,31,"Mesh, slug patrol, feed"],
+["greens","harvest",6,20,10,20,"Pick leaves; lift leeks and cut all kale before hard frost"],
+["greens","preserve",7,15,11,5,"Ferment sauerkraut, blanch and freeze kale, store leeks in damp sand"],
+["beet","tend",4,1,4,1,"."],
+["berries","prep",3,1,3,31,"Prune and mulch with compost"],
+["berries","tend",4,1,6,15,"Weed, net against birds"],
+["berries","harvest",5,25,7,15,"Pick rhubarb"],
+["berries","harvest",7,10,9,15,"Pick berries"],
+["berries","preserve",7,15,9,20,"Freeze, dry, make jam"],
+["squash","prep",4,15,5,20,"Dig manure and compost into the tunnel soil"],
+["squash","indoor",4,20,5,15,"Sow in 1 L pots at 18–20 °C"],
+["squash","sow",5,25,6,5,"Plant in the tunnel after the last frost"],
+["squash","tend",6,10,9,5,"Train, vent daily, hand-pollinate"],
+["squash","harvest",9,15,10,10,"Lift with the stalks on"],
+["squash","preserve",10,1,10,20,"Cure warm, then store at 12–15 °C"],
+["squash","sow",10,15,11,5,"Sow mâche and spinach in the tunnel"],
+["squash","harvest",12,1,3,31,"Pick winter tunnel greens"],
+["allium","indoor",2,1,3,15,"Sow onions in trays under LEDs"],["allium","indoor",4,20,5,4,"Harden off onions and leeks"],
+["allium","sow",5,5,5,25,"Plant out onions"],
+["allium","tend",6,1,8,15,"Weed, feed, check for rust"],
+["allium","harvest",8,1,8,25,"Lift garlic"],
+["allium","harvest",9,1,9,25,"Lift onions"],
+["allium","preserve",9,10,10,5,"Cure in the tunnel, braid"],
+["allium","sow",10,10,10,25,"Plant garlic for next year"],
+["hens","tend",1,1,12,31,"Feed, water, collect eggs, 15 minutes a day"],
+["hens","harvest",1,1,12,31,"About two eggs a day"],
+["seed","indoor",1,1,3,31,"Sprouts and microgreens, two trays a week"],["seed","indoor",11,1,12,31,"Sprouts and microgreens, two trays a week"],["site","prep",3,10,4,5,"Erect the polytunnel (year 1)"],
+["site","prep",4,20,5,15,"Plant the windbreak hedge (year 1)"],
+["site","prep",8,1,9,10,"Build the root cellar before harvest (year 1)"]
+].filter(s=>s[6]!==".").map(s=>({c:s[0],t:s[1],a:s[2]*100+s[3],b:s[4]*100+s[5],n:s[6]}));
+
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const pad=n=>String(n).padStart(2,"0");
+const iso=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const mkd=(y,m,d)=>new Date(y,m,d,12);
+const md=d=>(d.getMonth()+1)*100+d.getDate();
+const inR=(v,a,b)=>a<=b?(v>=a&&v<=b):(v>=a||v<=b);
+const doyMD=v=>CUM[Math.floor(v/100)-1]+v%100;
+const fmtMD=v=>MS[Math.floor(v/100)-1]+" "+v%100;
+const dayOfYear=d=>Math.round((d-new Date(d.getFullYear(),0,0,12))/864e5);
+const daylight=d=>12.65+8.55*Math.sin(2*Math.PI*(dayOfYear(d)-80)/365);
+const hm=h=>Math.floor(h)+" h "+pad(Math.round((h%1)*60))+" min";
+const isoWeek=d=>{const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const n=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-n);const y0=new Date(Date.UTC(t.getUTCFullYear(),0,1));return Math.ceil(((t-y0)/864e5+1)/7)};
+const FROST_A=520,FROST_B=1009;
+const frostFree=d=>inR(md(d),FROST_A,FROST_B);
+const fm=n=>n.toLocaleString("en-US");
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+let cur=mkd(2027,6,28),view="year",sel=null,onlySel=false;
+const on={indoor:true,prep:true,sow:true,tend:true,harvest:true,preserve:true,cover:true};
+const stagesOn=d=>{const v=md(d);return ST.filter(s=>on[s.t]&&inR(v,s.a,s.b)&&(!onlySel||!sel||s.c===sel))};
+const startsOn=(s,d)=>md(d)===s.a, endsOn=(s,d)=>md(d)===s.b;
+const monthHours=m=>HRS[m];
+const monthDaylight=m=>{let t=0;const n=new Date(2027,m+1,0).getDate();for(let i=1;i<=n;i++)t+=daylight(mkd(2027,m,i));return t/n};
+
+/* ---------- header tiles ---------- */
+$("#kpis").innerHTML=[
+["111%","of calorie need grown in a normal year",""],["4,260 m²","land in total, 2,510 m² cropped",""],["≈2,000 h","labor a year, 5.5 h a day average",""],
+["5–10 M ISK","setup, then 0.4–0.8 M a year",""],["230 g","protein a day against 150 g needed",""],["12.6%","of energy from fat: the weak spot","warn"]
+].map(k=>`<div class="kpi ${k[2]}"><b>${k[0]}</b><span>${k[1]}</span></div>`).join("");
+
+/* ---------- legend ---------- */
+function renderLegend(){
+ $("#legend").innerHTML=Object.keys(TYPES).map(t=>`<button class="chip t-${t}" data-type="${t}" aria-pressed="${on[t]}"><i></i>${TYPES[t]}</button>`).join("")+
+ (sel?`<label><input type="checkbox" id="onlysel" ${onlySel?"checked":""}> Only ${esc(ALL[sel].name)}</label>`:"");
+}
+
+/* ---------- calendar views ---------- */
+function segs(s){return s.a<=s.b?[[doyMD(s.a),doyMD(s.b)+1]]:[[1,doyMD(s.b)+1],[doyMD(s.a),366]]}
+function barHTML(s,top,cls){
+ return segs(s).map(([a,b])=>`<span class="bar t-${s.t}" data-crop="${s.c}" style="left:${(a-1)/365*100}%;width:${(b-a)/365*100}%;top:${top}px" title="${esc(ALL[s.c].name)}: ${TYPES[s.t]}, ${fmtMD(s.a)} to ${fmtMD(s.b)}. ${esc(s.n)}"></span>`).join("");
+}
+function viewYear(){
+ const rows=C.map(c=>{
+  const list=ST.filter(s=>s.c===c.id&&on[s.t]).sort((x,y)=>doyMD(x.a)-doyMD(y.a));
+  if(!list.length)return"";
+  const lanes=[];let html="";
+  list.forEach(s=>{
+   const sg=segs(s);const st=Math.min(...sg.map(x=>x[0])),en=Math.max(...sg.map(x=>x[1]));
+   let L=lanes.findIndex(e=>e<=st-1);if(L<0){L=lanes.length;lanes.push(0)}lanes[L]=s.a>s.b?366:en;
+   html+=barHTML(s,6+L*12);
+  });
+  const h=lanes.length*12+10;
+  return `<div class="g-row ${sel===c.id?"sel":""}" style="height:${h}px"><button class="g-lab" data-crop="${c.id}"><i class="dot" style="background:${c.col}"></i>${esc(c.name)}</button><div class="g-track">${html}</div></div>`;
+ }).join("");
+ const ml=CUM.map(v=>`<span class="ml" style="left:${v/365*100}%"></span>`).join("");
+ const ff=`<span class="ff" style="left:${(doyMD(FROST_A)-1)/365*100}%;width:${(doyMD(FROST_B)+1-doyMD(FROST_A))/365*100}%"></span>`;
+ const days=[31,28,31,30,31,30,31,31,30,31,30,31];
+ const mh=`<div class="g-months" style="grid-template-columns:${days.map(d=>d+"fr").join(" ")}">${MS.map((m,i)=>`<button data-month="${i}" title="Open ${MN[i]}">${m}</button>`).join("")}</div>`;
+ // labor + daylight chart
+ const W=720,Hh=170,x0=40,x1=700,y1=140,y0=14;const bw=(x1-x0)/12;
+ const bars=HRS.map((h,i)=>{const bh=h/12*(y1-y0);return `<rect class="hb" x="${x0+i*bw+6}" y="${y1-bh}" width="${bw-12}" height="${bh}" rx="3"></rect><text x="${x0+i*bw+bw/2}" y="${y1-bh-4}" text-anchor="middle">${h}</text><text x="${x0+i*bw+bw/2}" y="${y1+14}" text-anchor="middle">${MS[i]}</text>`}).join("");
+ const pts=MS.map((_,i)=>{const dl=monthDaylight(i);return [x0+i*bw+bw/2,y1-dl/24*(y1-y0),dl]});
+ const line=pts.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)).join(" ");
+ const ends=[0,5,11].map(i=>`<text x="${pts[i][0]}" y="${pts[i][1]-8}" text-anchor="middle" style="fill:var(--c-harvest)">${pts[i][2].toFixed(1)} h</text>`).join("");
+ const grid=[0,6,12].map(v=>`<line x1="${x0}" x2="${x1}" y1="${y1-v/12*(y1-y0)}" y2="${y1-v/12*(y1-y0)}" stroke="var(--line)"></line><text x="${x0-6}" y="${y1-v/12*(y1-y0)+4}" text-anchor="end">${v}</text>`).join("");
+ return `<div class="panelbox"><div class="gantt"><div class="g-inner">
+ <div class="g-head"><div class="g-lab"></div>${mh}</div>
+ <div class="g-body"><div class="g-over">${ml}${ff}<span class="ffl" style="left:${(doyMD(FROST_A)-1)/365*100+.6}%">Frost-free window</span></div>${rows}</div></div></div>
+ <div class="chart"><h3>Household hours a day, and daylight</h3>
+ <svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Bars of household hours per day by month, peaking at 12 in September, with a line for daylight hours">${grid}${bars}<path class="dl" d="${line}"></path>${ends}</svg>
+ <div class="key"><span><b style="color:var(--c-tend)">■</b> Hours a day (left scale, household)</span><span><b style="color:var(--c-harvest)">━</b> Daylight, hours (approximate)</span></div></div></div>`;
+}
+function monthEvents(y,m){
+ const out=[];const n=new Date(y,m+1,0).getDate();
+ for(let i=1;i<=n;i++){const d=mkd(y,m,i);ST.forEach(s=>{if(on[s.t]&&startsOn(s,d)&&(!onlySel||!sel||s.c===sel)&&s.c!=="hens")out.push([i,s])})}
+ return out;
+}
+function viewMonth(){
+ const y=cur.getFullYear(),m=cur.getMonth();const first=mkd(y,m,1);const off=(first.getDay()+6)%7;const n=new Date(y,m+1,0).getDate();
+ const total=Math.ceil((off+n)/7)*7;let cells="";
+ for(let i=0;i<total;i++){
+  const dn=i-off+1;const d=mkd(y,m,dn);const out=dn<1||dn>n;const act=stagesOn(d).filter(s=>s.c!=="hens");
+  const types=[...new Set(act.map(s=>s.t))];
+  const starts=act.filter(s=>startsOn(s,d));
+  const v=md(d);const fr=v===FROST_A?"Last frost (plan)":v===FROST_B?"First frost (avg)":"";
+  cells+=`<button class="cell ${out?"out":""} ${frostFree(d)?"ff":""}" data-date="${iso(d)}" aria-label="${d.toDateString()}"><span class="dn">${d.getDate()}</span><span class="pips">${types.map(t=>`<i class="t-${t}"></i>`).join("")}</span>${fr?`<span class="ev fr">${fr}</span>`:""}${starts.slice(0,3).map(s=>`<span class="ev t-${s.t}">${esc(ALL[s.c].name.split(" ")[0])}: ${esc(s.n.split(",")[0])}</span>`).join("")}${starts.length>3?`<span class="ev">+${starts.length-3} more</span>`:""}</button>`;
+ }
+ const ev=monthEvents(y,m);const seen=new Set();
+ const sum=ev.filter(([i,s])=>s.t!=="cover"&&!seen.has(s.c+s.t)&&seen.add(s.c+s.t)).slice(0,10).map(([i,s])=>`<span class="chip t-${s.t}"><b>${i} ${MS[m]}</b> ${esc(ALL[s.c].name.split(" ")[0])}: ${esc(TYPES[s.t].toLowerCase())}</span>`).join("");
+ return `<div class="sumrow"><span><b>${monthHours(m)} h</b> a day, household</span><span><b>${hm(monthDaylight(m))}</b> daylight, average</span><span><b>${ALL_ACTIVE_COUNT(y,m)}</b> activities running</span></div>
+ <div class="msum">${sum}</div>
+ <div class="mgrid">${["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(w=>`<div class="wd">${w}</div>`).join("")}${cells}</div>`;
+}
+function ALL_ACTIVE_COUNT(y,m){const d=mkd(y,m,15);return stagesOn(d).filter(s=>s.c!=="hens").length}
+function entryHTML(s,d,full){
+ const c=ALL[s.c];const tag=startsOn(s,d)?"Starts":endsOn(s,d)?"Ends":"";
+ return `<button class="ent t-${s.t}" data-crop="${s.c}"><b><i class="dot" style="background:${c.col}"></i>${esc(c.name)}<span class="tag">${tag}</span></b><small>${TYPES[s.t]}: ${esc(s.n)}</small>${full?`<small>${fmtMD(s.a)} to ${fmtMD(s.b)}</small>`:""}</button>`;
+}
+function monday(d){const x=new Date(d);x.setDate(x.getDate()-((x.getDay()+6)%7));return x}
+function viewWeek(){
+ const m0=monday(cur);let cols="";const mm=cur.getMonth();
+ for(let i=0;i<7;i++){const d=new Date(m0);d.setDate(m0.getDate()+i);d.setHours(12);
+  const act=stagesOn(d).filter(s=>s.c!=="hens");const days=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+  const v=md(d);const fr=v===FROST_A?"Last frost (plan)":v===FROST_B?"First frost (avg)":"";
+  cols+=`<div class="wcol ${frostFree(d)?"ff":""}"><button class="wh" data-date="${iso(d)}">${days[i]} ${d.getDate()} ${MS[d.getMonth()]}</button><span class="wm">${hm(daylight(d))} daylight${fr?" · "+fr:""}</span>${act.length?act.map(s=>entryHTML(s,d,false)).join(""):'<span class="wm">Nothing scheduled with these filters</span>'}</div>`;
+ }
+ const e=new Date(m0);e.setDate(m0.getDate()+6);
+ return `<div class="sumrow"><span><b>Week ${isoWeek(m0)}</b></span><span><b>${(monthHours(m0.getMonth())*7).toFixed(0)} h</b> household this week (month average)</span><span>${fmtMD(md(m0))} to ${fmtMD(md(e))}</span></div><div class="wgrid">${cols}</div>`;
+}
+function viewDay(){
+ const d=cur;const act=stagesOn(d);const wk=act.filter(s=>s.c!=="hens");
+ const st=wk.filter(s=>startsOn(s,d)),en=wk.filter(s=>endsOn(s,d)&&!startsOn(s,d)),ip=wk.filter(s=>!startsOn(s,d)&&!endsOn(s,d));
+ const grp=(t,l)=>l.length?`<div class="dgrp"><h3>${t} (${l.length})</h3>${l.map(s=>entryHTML(s,d,true)).join("")}</div>`:"";
+ const hens=act.filter(s=>s.c==="hens")[0];
+ return `<div class="dgrid"><div class="dtiles"><div><b>${d.toLocaleDateString("en-GB",{weekday:"long"})}</b><span>${d.getDate()} ${MN[d.getMonth()]} ${d.getFullYear()}</span></div>
+ <div><b>${monthHours(d.getMonth())} h</b><span>household time budget today</span></div><div><b>${hm(daylight(d))}</b><span>daylight, approximate</span></div>
+ <div><b>${frostFree(d)?"Frost-free":"Frost possible"}</b><span>${frostFree(d)?"inside the plan window":"outside 20 May to 9 Oct"}</span></div><div><b>Week ${isoWeek(d)}</b><span>day ${dayOfYear(d)} of the year</span></div></div>
+ ${grp("Starting today",st)}${grp("Finishing today",en)}${grp("In progress",ip)}${wk.length?"":'<p class="sub">Nothing scheduled with these filters.</p>'}
+ ${hens?`<div class="dgrp"><h3>Every day</h3>${entryHTML(hens,d,false)}</div>`:""}</div>`;
+}
+function render(){if(window.__set3d)try{window.__set3d(cur)}catch(e){}
+
+ document.querySelectorAll("#views button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.view===view));
+ const y=cur.getFullYear(),m=cur.getMonth();
+ $("#navlbl").textContent=view==="year"?"Year "+y:view==="month"?MN[m]+" "+y:view==="week"?"Week "+isoWeek(cur)+", "+y:cur.getDate()+" "+MS[m]+" "+y;
+ $("#jump").value=iso(cur);renderLegend();
+ $("#calview").innerHTML=({year:viewYear,month:viewMonth,week:viewWeek,day:viewDay})[view]();
+}
+function step(k){
+ const d=new Date(cur);
+ if(view==="year")d.setFullYear(d.getFullYear()+k);else if(view==="month"){d.setDate(1);d.setMonth(d.getMonth()+k)}else if(view==="week")d.setDate(d.getDate()+7*k);else d.setDate(d.getDate()+k);
+ d.setHours(12);cur=d;render();
+}
+
+/* ---------- real layout (meters; x east, z south) ---------- */
+const LS=Math.max(3000,Math.min(20000,SET.land))/4260;const PW=Math.max(30,Math.min(200,SET.width)),PH=4260*LS/PW;
+const T=(()=>{const s=2*(PW+PH);return(s-Math.sqrt(s*s-16*450*LS))/8})();
+const IN={x:T,z:T,w:PW-2*T,h:PH-2*T};
+const SPINE=1.1;
+const GROSS={barley:550,rot:643.5,potato:715,oil:440,beans:330,swede:180,carrot:120,berries:120,beet:72,allium:48,greens:180,infra:250,squash:100};
+{const t0=Object.values(GROSS).reduce((a,b)=>a+b,0);Object.keys(GROSS).forEach(k=>GROSS[k]*=((SET.sizes&&SET.sizes[k])||1));const t1=Object.values(GROSS).reduce((a,b)=>a+b,0);Object.keys(GROSS).forEach(k=>GROSS[k]*=LS*t0/t1)}
+const ZN=[];let SPX=0,GX=0;
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+(function(){
+ const zadd=(id,kind,x,z,w,h)=>ZN.push({id,kind,x,z,w,h,beds:[]});
+ const L=GROSS.barley+GROSS.rot+GROSS.potato,R=Object.values(GROSS).reduce((a,b)=>a+b,0)-L;
+ const leftW=(IN.w-SPINE)*L/(L+R),rightW=IN.w-SPINE-leftW;let z=IN.z;
+ [["barley","field"],["rot","rest"],["potato","field"]].forEach(([id,k])=>{const h=GROSS[id]/leftW;zadd(id,k,IN.x,z,leftW,h);z+=h});
+ const rx=IN.x+leftW+SPINE;z=IN.z;
+ [["oil","field"],["beans","field"]].forEach(([id,k])=>{const h=GROSS[id]/rightW;zadd(id,k,rx,z,rightW,h);z+=h});
+ [[["swede","veg"],["carrot","veg"],["berries","perennial"]],[["beet","veg"],["allium","veg"],["greens","veg"]],[["infra","infra"],["squash","tunnel"]]].forEach(row=>{
+  const tot=row.reduce((s,[id])=>s+GROSS[id],0),h=tot/rightW;let x=rx;
+  row.forEach(([id,k])=>{const w=GROSS[id]/h;zadd(id,k,x,z,w,h);x+=w});z+=h});
+ SPX=IN.x+leftW;GX=SPX+SPINE/2;
+ const BEDP={field:[4.5,.5],rest:[4.5,.5],veg:[1.2,.3],perennial:[1.2,.75],tunnel:[1.9,.5]};
+ ZN.forEach(zn=>{if(zn.kind==="infra")return;
+  const m=zn.kind==="tunnel"?.3:.25,x0=zn.x+m,z0=zn.z+.4,w=zn.w-2*m,h=zn.h-.8;
+  const [bw,pw]=BEDP[zn.kind],n=Math.max(1,Math.round((w+pw)/(bw+pw))),b=(w-(n-1)*pw)/n;
+  for(let i=0;i<n;i++)zn.beds.push({x:x0+i*(b+pw),z:z0,w:b,h:h})});
+})();
+if(SET.mirror){ZN.forEach(z=>{z.x=PW-z.x-z.w;z.beds.forEach(b=>{b.x=PW-b.x-b.w})});SPX=PW-SPX-SPINE;GX=PW-GX}
+const ZB={};ZN.forEach(z=>ZB[z.id]=z);
+const INFRA=ZB.infra;
+const STRUCT=[
+ {t:"cellar",x:1,z:1,w:5,h:3.5},{t:"shed",x:1,z:5.6,w:5,h:4},{t:"coop",x:8,z:1.2,w:2.2,h:1.6},{t:"run",x:7.5,z:3.2,w:5,h:4},
+ {t:"compost",x:8,z:8.1,w:1.4,h:1.4,n:3},{t:"tool",x:14,z:1,w:3.4,h:2.6},{t:"tank",x:14,z:5.2,w:1.2,h:1.2,n:2},{t:"wood",x:18,z:8.3,w:3,h:1}
+].map(s=>({...s,x:INFRA.x+s.x,z:INFRA.z+s.z}));
+const POSTS=[],FENCE=[];
+(function(){const side=(x1,z1,x2,z2)=>{FENCE.push([x1,z1,x2,z2]);const L=Math.hypot(x2-x1,z2-z1),n=Math.max(1,Math.round(L/3));for(let i=0;i<=n;i++){const t=i/n;POSTS.push([x1+(x2-x1)*t,z1+(z2-z1)*t])}};
+ side(0,0,PW,0);side(PW,0,PW,PH);side(0,0,0,PH);side(PW,PH,GX+1.5,PH);side(GX-1.5,PH,0,PH)})();
+const TREES=[];
+(function(){const rnd=mulberry(7),c=T/2;
+ [[c,c,PW-c,c],[PW-c,c,PW-c,PH-c],[PW-c,PH-c,c,PH-c],[c,PH-c,c,c]].forEach(([x1,z1,x2,z2])=>{
+  const L=Math.hypot(x2-x1,z2-z1),n=Math.round(L/1.5);
+  for(let i=0;i<n;i++){const t=i/n,x=x1+(x2-x1)*t+(rnd()-.5)*.4,z=z1+(z2-z1)*t+(rnd()-.5)*.4;
+   if(z>PH-T-.5&&Math.abs(x-GX)<1.9)continue;TREES.push({x,z,r:.7+rnd()*.5,h:2.2+rnd()*2,sp:Math.floor(rnd()*3)})}})})();
+const zoneAt=(x,z)=>ZN.find(q=>x>=q.x&&x<=q.x+q.w&&z>=q.z&&z<=q.z+q.h);
+const BEDM2=Math.round(ZN.reduce((s,q)=>s+q.beds.reduce((a,b)=>a+b.w*b.h,0),0));
+OTHER.paths.area=Math.round(IN.w*IN.h-BEDM2-INFRA.w*INFRA.h);
+OTHER.paths.desc="Paths between beds, headlands at bed ends, the 1.1 m main path from the gate and the gravel yard. Every square metre inside the windbreak is a bed, a path or a building.";
+const mapId=id=>ALL[id]&&ALL[id].map?ALL[id].map:id;
+const SPC=["#5d8a58","#7aa85e","#3f6b4a"];
+function renderMap(svg,selId,labels){
+ const hi=selId?mapId(selId):null,dm=id=>hi&&hi!==id?.38:1;
+ svg.setAttribute("viewBox",`-3 -3 ${PW+6} ${PH+6.5}`);
+ let h=`<rect x="-3" y="-3" width="${PW+6}" height="${PH+6.5}" style="fill:color-mix(in srgb,var(--c-sow) 13%,var(--surface))"></rect>`;
+ h+=`<g class="cl" data-crop="wind" style="opacity:${dm("wind")}"><rect x="0" y="0" width="${PW}" height="${PH}" fill="#456a4c" ${hi==="wind"?'stroke="var(--lava)" stroke-width=".4"':""}></rect>`;
+ TREES.forEach(t=>{h+=`<circle cx="${t.x.toFixed(2)}" cy="${t.z.toFixed(2)}" r="${t.r.toFixed(2)}" fill="${SPC[t.sp]}" stroke="rgba(0,0,0,.25)" stroke-width=".06"></circle>`});
+ h+=`</g><g class="cl" data-crop="paths" style="opacity:${dm("paths")}"><rect x="${IN.x}" y="${IN.z}" width="${IN.w}" height="${IN.h}" fill="#b8af97"></rect></g>`;
+ ZN.forEach(zn=>{const c=ALL[zn.id];let g=`<g class="cl" data-crop="${zn.id}" style="opacity:${dm(zn.id)}" tabindex="0" role="button" aria-label="${esc(c.name)}">`;
+  g+=`<rect x="${zn.x}" y="${zn.z}" width="${zn.w}" height="${zn.h}" fill="transparent"></rect>`;
+  if(zn.kind==="infra"){
+   STRUCT.forEach(s=>{const n=s.n||1;for(let i=0;i<n;i++){let x=s.x,z=s.z,w=s.w,hh=s.h;if(s.t==="compost")x+=i*1.55;if(s.t==="tank")z+=i*1.4;
+    const f={cellar:"#6f8a52",shed:"#9b6a45",coop:"#b4533a",run:"none",compost:"#6b4a2f",tool:"#8b5a3c",tank:"#86b8d8",wood:"#a67c52"}[s.t];
+    g+=`<rect x="${x}" y="${z}" width="${w}" height="${hh}" rx="${s.t==="cellar"?1.2:.12}" fill="${f}" stroke="${s.t==="run"?"#6b6b6b":"rgba(0,0,0,.45)"}" stroke-width=".1" ${s.t==="run"?'stroke-dasharray=".3 .25"':""}></rect>`;
+    if(s.t==="shed"||s.t==="tool")g+=`<line x1="${x}" y1="${z+hh/2}" x2="${x+w}" y2="${z+hh/2}" stroke="rgba(0,0,0,.4)" stroke-width=".08"></line>`}});
+   if(labels)g+=`<text x="${zn.x+1}" y="${zn.z+zn.h-.5}" font-size="1.15">Cellar, shed, coop, compost</text>`;
+  }else{
+   zn.beds.forEach(b=>{g+=`<rect x="${b.x.toFixed(2)}" y="${b.z.toFixed(2)}" width="${b.w.toFixed(2)}" height="${b.h.toFixed(2)}" rx=".15" fill="${zn.id==="rot"?"url(#hatch)":c.col}" stroke="rgba(0,0,0,.28)" stroke-width=".07"></rect>`;
+    const sp=zn.kind==="field"||zn.kind==="rest"?.75:zn.kind==="tunnel"?.5:.3;let d="";for(let x=b.x+sp/2;x<b.x+b.w;x+=sp)d+=`M${x.toFixed(2)} ${b.z+.3}V${(b.z+b.h-.3).toFixed(2)}`;
+    g+=`<path d="${d}" stroke="rgba(0,0,0,.22)" stroke-width=".06" fill="none"></path>`});
+   if(zn.kind==="tunnel"){g+=`<rect x="${zn.x+.1}" y="${zn.z+.1}" width="${zn.w-.2}" height="${zn.h-.2}" rx="1.2" fill="rgba(255,255,255,.28)" stroke="#fff" stroke-width=".18" stroke-dasharray=".6 .3"></rect>`;
+    for(let z=zn.z+1.2;z<zn.z+zn.h-.5;z+=1.5)g+=`<line x1="${zn.x+.2}" y1="${z.toFixed(2)}" x2="${zn.x+zn.w-.2}" y2="${z.toFixed(2)}" stroke="rgba(255,255,255,.8)" stroke-width=".07"></line>`}
+   if(zn.id==="beans"||zn.id==="berries")zn.beds.forEach(b=>{for(let z=b.z+1;z<b.z+b.h;z+=3)g+=`<circle cx="${(b.x+b.w/2).toFixed(2)}" cy="${z.toFixed(2)}" r=".12" fill="#3b2a18"></circle>`});
+  }
+  if(hi===zn.id)g+=`<rect x="${zn.x}" y="${zn.z}" width="${zn.w}" height="${zn.h}" fill="none" stroke="var(--lava)" stroke-width=".45"></rect>`;
+  if(labels&&zn.kind!=="infra"&&zn.w>8&&zn.h>5)g+=`<text x="${zn.x+.8}" y="${zn.z+2.2}" font-size="1.6">${esc(zn.id==="rot"?"Green-manure rest":zn.id==="squash"?"Tunnel":(c.short||c.name).split(" ")[0])}</text><text x="${zn.x+.8}" y="${zn.z+3.9}" font-size="1.25">${c.area||100} m²</text>`;
+  else if(labels&&zn.kind!=="infra"&&zn.w>4&&zn.h>3)g+=`<text x="${zn.x+.4}" y="${zn.z+1.9}" font-size="1.2">${esc((c.short||c.name).split(" ")[0].slice(0,7))}</text>`;
+  h+=g+"</g>"});
+ h=`<defs><pattern id="hatch" width="1.6" height="1.6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.6" height="1.6" fill="#6f8f7a"></rect><line x1="0" y1="0" x2="0" y2="1.6" stroke="rgba(255,255,255,.45)" stroke-width=".6"></line></pattern></defs>`+h;
+ FENCE.forEach(f=>{h+=`<line x1="${f[0]}" y1="${f[1]}" x2="${f[2]}" y2="${f[3]}" stroke="#5a4426" stroke-width=".16" pointer-events="none"></line>`});
+ POSTS.forEach(p=>{h+=`<circle cx="${p[0].toFixed(2)}" cy="${p[1].toFixed(2)}" r=".2" fill="#2e2112" pointer-events="none"></circle>`});
+ h+=`<line x1="${GX-1.5}" y1="${PH}" x2="${GX-1.5-1.35}" y2="${PH+1.2}" stroke="#7a5a30" stroke-width=".3" pointer-events="none"></line><circle cx="${GX+1.5}" cy="${PH}" r=".3" fill="#2e2112"></circle><circle cx="${GX-1.5}" cy="${PH}" r=".3" fill="#2e2112"></circle>`;
+ if(labels){h+=`<text x="${GX+1.2}" y="${PH+2.4}" font-size="1.3">Gate</text><text x="${SPX+.55}" y="${PH/2}" font-size="1.1" transform="rotate(-90 ${SPX+.55} ${PH/2})" text-anchor="middle">Main path</text>`;
+  h+=`<line x1="0" y1="${PH+3}" x2="10" y2="${PH+3}" stroke="var(--ink)" stroke-width=".25"></line><text x="0" y="${PH+2.2}" font-size="1.3" style="fill:var(--ink);stroke:none">10 m</text>`;
+  h+=`<path d="M${PW-1} 2.6 L${PW} -.4 L${PW+1} 2.6 L${PW} 1.8Z" fill="var(--ink)"></path><text x="${PW}" y="5" font-size="1.4" text-anchor="middle" style="fill:var(--ink);stroke:none">N</text>`}
+ svg.innerHTML=h;
+}
+function renderMapList(){
+ const items=[...C.filter(c=>c.area>0),OTHER.rot,OTHER.infra,OTHER.paths,OTHER.wind];
+ $("#mlist").innerHTML=items.map(c=>`<button data-crop="${c.id}" class="${sel===c.id?"sel":""}"><span class="sw" style="background:${c.col}"></span>${esc(c.name)}<span class="a">${fm(c.area)} m²</span></button>`).join("");
+}
+
+
+/* ---------- indoor seedlings ---------- */
+const SEEDS=[
+["potato","Seed potatoes (chitting)",[2,15,3,31],[5,10,5,20],"170–200 kg","About 48 shallow crates, 4 kg each","8–12 °C in a bright room; no LEDs needed",0,[2,15,5,10]],
+["allium","Onions",[2,1,2,20],[5,5,5,25],"about 700","40-cell trays, 4–5 seeds a cell: 5 trays","15–18 °C to germinate, then 10–12 °C; LEDs 14 h",5,[2,1,5,5]],
+["greens","Leeks",[2,10,3,10],[5,25,6,15],"about 400","40-cell trays, 3 seeds a cell: 4 trays","15–18 °C to germinate, then 10–12 °C; LEDs 14 h",4,[2,10,5,25]],
+["greens","Lettuce and salad",[3,1,4,15],[4,15,5,20],"about 150","40-cell trays: 4 trays","10–15 °C; LEDs 14 h; to the tunnel in mid-April",4,[3,1,4,30]],
+["greens","Kale",[3,15,4,5],[5,10,5,25],"about 120","40-cell trays: 3 trays","12–16 °C; LEDs 14 h",3,[3,15,5,20]],
+["greens","Cabbage",[3,20,4,15],[5,20,6,10],"about 80","40-cell trays: 2 trays","12–16 °C; LEDs 14 h",2,[3,20,5,25]],
+["beans","Faba beans and peas (trial)",[4,1,4,15],[4,25,5,10],"about 600","Deep modules: 15 trays","8–12 °C, bright; harden off 7 days, fleece after planting",15,[4,1,5,5]],
+["squash","Winter squash",[4,20,5,15],[5,25,6,5],"20","1 L pots (4 trays' worth of space)","18–20 °C on a heat mat; LEDs 16 h",4,[4,20,6,1]],
+["seed","Sprouts and microgreens",[11,1,3,31],[11,10,4,5],"2 trays a week","Shallow trays: 4 on the racks","Warm room; ready in 7–12 days; LEDs 12 h",4,[11,1,3,31]]
+];
+function renderSeedlings(){
+ const f=(a)=>fmtMD(a[0]*100+a[1])+" to "+fmtMD(a[2]*100+a[3]);
+ $("#seedtable").innerHTML=`<table><thead><tr><th>Crop</th><th>Sow indoors</th><th>Plant out</th><th>Plants</th><th>Container</th><th>Conditions</th></tr></thead><tbody>`+
+ SEEDS.map(r=>`<tr data-crop="${r[0]}"><td><i style="background:${ALL[r[0]].col}"></i>${esc(r[1])}</td><td>${f(r[2])}</td><td>${f(r[3])}</td><td>${r[4]}</td><td>${r[5]}</td><td>${r[6]}</td></tr>`).join("")+`</tbody></table>`;
+ const days=[31,28,31,30,31,30,31,31,30,31,30,31],vals=[];
+ for(let m=0;m<12;m++){let mx=0;for(let d=1;d<=days[m];d++){const v=(m+1)*100+d;const t=SEEDS.reduce((s,r)=>s+(r[7]&&inR(v,r[8][0]*100+r[8][1],r[8][2]*100+r[8][3])?r[7]:0),0);if(t>mx)mx=t}vals.push(mx)}
+ const mxv=Math.max(...vals),W=720,x0=40,x1=700,y1=140,y0=18,bw=(x1-x0)/12;
+ $("#seedchart").innerHTML=[0,mxv/2,mxv].map(v=>`<line x1="${x0}" x2="${x1}" y1="${y1-v/mxv*(y1-y0)}" y2="${y1-v/mxv*(y1-y0)}" stroke="var(--line)"></line><text x="${x0-6}" y="${y1-v/mxv*(y1-y0)+4}" text-anchor="end">${Math.round(v)}</text>`).join("")+
+  vals.map((v,i)=>{const bh=v/mxv*(y1-y0);return `<rect class="ib" x="${x0+i*bw+6}" y="${y1-bh}" width="${bw-12}" height="${bh}" rx="3"></rect><text x="${x0+i*bw+bw/2}" y="${y1-bh-4}" text-anchor="middle">${v}</text><text x="${x0+i*bw+bw/2}" y="${y1+14}" text-anchor="middle">${MS[i]}</text>`}).join("");
+ $("#seedneeds").innerHTML=`
+ <div><h3>Equipment</h3><ul><li>Two racks, 1.5 × 0.6 m, four lit tiers each: about 7 m² of tray space for the April peak of ${mxv} trays</li><li>Full-spectrum LED strips on timers</li><li>Heat mat for squash and onions</li><li>About 40 module trays, 20 pots, labels</li><li>Cool bright room for potato crates</li></ul></div>
+ <div><h3>Cost and time</h3><ul><li>Racks and LEDs: 250–400 thousand ISK, once</li><li>Compost, trays and LED electricity: 25–45 thousand ISK a year</li><li>About 70 hours a year, mostly sowing and pricking out in March and April</li></ul></div>
+ <div><h3>Sown straight into the ground</h3><ul><li>Barley and oilseed: broadcast sowing</li><li>Swede, carrots, beetroot: roots dislike transplanting</li><li>Chard, spinach, mâche: direct, under fleece or in the tunnel</li><li>Berry bushes, rhubarb and hedge plants are bought in</li></ul></div>
+ <div><h3>Hardening off</h3><ul><li>7–10 days outdoors in a sheltered spot, 2 hours on day one, all day by day 5</li><li>Bring in on nights below 2 °C</li><li>Plant out under fleece and wind netting</li></ul></div>`;
+}
+/* ---------- ranking ---------- */
+function renderCrops(){
+ const list=C.filter(c=>c.kcal>0).sort((a,b)=>b.kcal-a.kcal);
+ const scale=115;
+ $("#stack").innerHTML=list.map(c=>`<button data-crop="${c.id}" class="${sel===c.id?"sel":""}" style="width:${c.pct/scale*100}%;background:${c.col}" title="${esc(c.name)}: ${c.pct}% of need" aria-label="${esc(c.name)} ${c.pct}% of need"></button>`).join("")+`<span class="mark" style="left:${100/scale*100}%"></span>`;
+ $("#cards").innerHTML=list.map(c=>`<button class="card ${sel===c.id?"sel":""}" data-crop="${c.id}" style="--cc:${c.col}"><h3>${esc(c.name)}<span class="pill ${c.risk}">${c.risk} risk</span></h3>
+ <div class="m">${c.area?fm(c.area)+" m² · ":""}${fm(c.kcal)} thousand kcal · ${c.pct}% of need</div><div class="meter"><i style="width:${Math.min(100,c.pct/37*100)}%"></i></div><div class="m">${c.grp} · ${c.hrs} h a year</div></button>`).join("");
+}
+
+/* ---------- panel ---------- */
+let lastFocus=null;
+function stageList(id){return ST.filter(s=>s.c===id).sort((a,b)=>doyMD(a.a)-doyMD(b.a))}
+function openPanel(id){
+ const c=ALL[id];if(!c)return;sel=id;lastFocus=document.activeElement;
+ const p=$("#panel");const isCrop=!!c.grp;
+ let body="";
+ const pct=c.area?(c.area/4260*100).toFixed(1):null;
+ if(isCrop){
+  const st=stageList(id);
+  const tl=st.map(s=>barHTML(s,8)).join("");
+  const mlines=CUM.map(v=>`<span class="ml" style="left:${v/365*100}%"></span>`).join("");
+  const costTxt=c.cost[1]?`${c.cost[0]}–${c.cost[1]} thousand ISK`:"Inputs from the garden";
+  body=`<div class="ptiles">
+  <div><b>${c.area?fm(c.area)+" m²":"in infrastructure"}</b><span>Area${pct?` · ${pct}% of the land`:""}</span></div>
+  <div><b>${c.yld}</b><span>Yield</span><small>${c.kg} harvested net of losses</small></div>
+  <div><b>${c.kcal?fm(c.kcal)+" thousand kcal":"none"}</b><span>Calories a year</span><small>${c.pct}% of household need</small></div>
+  <div><b>${c.hrs} h a year</b><span>Time</span><small>about ${(c.hrs/365).toFixed(1)} h a day averaged over the year</small></div>
+  <div><b>${costTxt}</b><span>Yearly seed, feed and inputs</span></div>
+  <div><b>${c.prot?c.prot+" kg":"n/a"}</b><span>Protein a year</span><small>${c.prot?Math.round(c.prot*1000/365)+" g a day for the household":""}</small></div></div>
+  <div><h3>Where on the land</h3><svg class="map" id="pmap" role="img" aria-label="Location on the land map"></svg><p class="cap">${esc(c.where)}</p></div>
+  <div><h3>When</h3><div class="tl">${mlines}${tl}</div><div class="tlm">${MS.map(m=>`<span>${m}</span>`).join("")}</div>
+  <div class="stl">${st.map(s=>`<div class="t-${s.t}"><b>${TYPES[s.t]}</b>, ${fmtMD(s.a)} to ${fmtMD(s.b)}<small>${esc(s.n)}</small></div>`).join("")}</div></div>
+  ${seedBlock(id)}
+  <div><h3>Nutrients</h3><ul>${c.nut.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>
+  <div><h3>Fertilizer</h3><ul>${c.fert.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>
+  <div><h3>Pests and diseases</h3><ul>${c.pests.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>
+  ${c.store?`<div><h3>Storage</h3><p style="margin:0">${esc(c.store)}</p></div>`:""}
+  ${c.setup&&c.setup.length?`<div><h3>Needed for this crop</h3><ul>${c.setup.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:""}
+  ${c.note?`<div><h3>Note</h3><p style="margin:0">${esc(c.note)}</p></div>`:""}`;
+ }else{
+  body=`<div class="ptiles"><div><b>${fm(c.area)} m²</b><span>Area · ${pct}% of the land</span></div></div>
+  <div><h3>Where on the land</h3><svg class="map" id="pmap" role="img" aria-label="Location on the land map"></svg></div><div><h3>What it is</h3><p style="margin:0">${esc(c.desc)}</p></div>`;
+ }
+ p.style.setProperty("--cc",c.col);
+ p.innerHTML=`<div class="ph"><h2>${esc(c.name)}</h2><button class="close" id="pclose">Close</button></div><div class="pb">${body}</div>`;
+ renderMap($("#pmap"),id,false);
+ p.classList.add("open");p.setAttribute("aria-hidden","false");$("#scrim").classList.add("open");
+ p.scrollTop=0;$("#pclose").focus();
+ renderMapList();renderCrops();renderBigMap();render();
+}
+
+function seedBlock(id){
+ const rows=id==="seed"?SEEDS:SEEDS.filter(r=>r[0]===id);if(!rows.length)return"";
+ const f=a=>fmtMD(a[0]*100+a[1])+" to "+fmtMD(a[2]*100+a[3]);
+ return `<div><h3>Start indoors</h3><div class="stl">${rows.map(r=>`<div class="t-indoor"><b>${esc(r[1])}</b>: sow ${f(r[2])}, plant out ${f(r[3])}<small>${r[4]} · ${r[5]} · ${r[6]}</small></div>`).join("")}</div></div>`;
+}
+function closePanel(){
+ sel=null;onlySel=false;$("#panel").classList.remove("open");$("#panel").setAttribute("aria-hidden","true");$("#scrim").classList.remove("open");
+ renderMapList();renderCrops();renderBigMap();render();if(lastFocus&&lastFocus.focus&&document.contains(lastFocus))lastFocus.focus();
+}
+function renderBigMap(){renderMap($("#bigmap"),sel,true)}
+
+/* ---------- events ---------- */
+document.addEventListener("click",e=>{
+ const t=e.target;
+ const cr=t.closest("[data-crop]");if(cr&&!t.closest("#panel .close")&&!t.closest("#panel .ph")){ if(!t.closest("#panel")||t.closest("#panel #pmap")){openPanel(cr.dataset.crop);return} }
+ const dt=t.closest("[data-date]");if(dt){const [y,m,d]=dt.dataset.date.split("-").map(Number);cur=mkd(y,m-1,d);view="day";render();$("#cal").scrollIntoView({block:"start"});return}
+ const mo=t.closest("[data-month]");if(mo){cur=mkd(cur.getFullYear(),+mo.dataset.month,1);view="month";render();return}
+ const vw=t.closest("#views button");if(vw){view=vw.dataset.view;render();return}
+ const ty=t.closest("[data-type]");if(ty){on[ty.dataset.type]=!on[ty.dataset.type];render();return}
+ if(t.id==="onlysel"){onlySel=t.checked;render();return}
+ if(t.id==="prev"){step(-1);return}if(t.id==="next"){step(1);return}
+ if(t.id==="pclose"||t.id==="scrim"){closePanel();return}
+});
+document.addEventListener("keydown",e=>{
+ if(e.key==="Escape"&&$("#panel").classList.contains("open"))closePanel();
+ if((e.key==="Enter"||e.key===" ")&&e.target.matches&&e.target.matches("g[data-crop]")){e.preventDefault();openPanel(e.target.dataset.crop)}
+});
+$("#jump").addEventListener("change",e=>{if(!e.target.value)return;const [y,m,d]=e.target.value.split("-").map(Number);cur=mkd(y,m-1,d);render()});
+
+/* ---------- start ---------- */
+render();renderBigMap();renderMapList();renderCrops();renderSeedlings();
+</script>
+<script>
+/* Calculator, rows and layers, Icelandic seed shop, saves, site editor, online play */
+(function(){
+const SKEY="ig.garden.v1",VKEY="ig.saves.v1";
+const el=(h)=>{const d=document.createElement("div");d.innerHTML=h.trim();return d.firstChild};
+const LERS={}; 
+/* ---------- data ---------- */
+const ROWS={ /* crop: [row cm, plant cm, layer, note] */
+ potato:[75,35,"mid","Ridge or flat rows, 75 cm apart"],
+ barley:[15,2,"low","Drilled, 15 cm rows"],
+ oil:[30,4,"mid","Drilled, 30 cm rows"],
+ beans:[45,15,"tall","Double rows on stakes or a net; the packet gives 45 cm between plants"],
+ swede:[40,20,"low","Rows across a 1.2 m bed"],
+ carrot:[25,5,"low","Packet: 4–6 cm in rows 20–40 cm apart"],
+ beet:[40,12,"low","Packet: 12 cm in rows 40 cm apart"],
+ greens:[50,45,"mid","Packet range for kale family: 40–70 cm"],
+ allium:[30,12,"low","Packet: 10–15 cm in rows 30–40 cm apart"],
+ squash:[100,100,"low","Trailing, in the tunnel"],
+ berries:[100,60,"mid","Bushes and rhubarb on 0.75 m paths"]};
+const GUILDS=[
+ {id:"sisters",name:"Three sisters, Icelandic style",zones:["squash"],ler:1.25,low:"Winter squash trailing on the ground",mid:"Kale or Brussels sprouts, 0.6 to 0.9 m",tall:"Climbing beans on 1.8 m stakes at the north end",note:"Maize does not ripen outdoors here, so beans and sprouts take its place."},
+ {id:"roots",name:"Roots under leaves under climbers",zones:["carrot","beet","greens"],ler:1.2,low:"Beet and carrot, 0.3 m",mid:"Kale and leeks, 0.5 to 0.8 m",tall:"Peas or French beans on a north-edge trellis, 1.5 m",note:"Put the trellis on the north edge so its shade falls on the path."},
+ {id:"alliums",name:"Onion and carrot rows",zones:["allium","swede"],ler:1.15,low:"Carrots or turnips",mid:"Onions and garlic",tall:"Dill or sunflower on the bed ends",note:"Alternate rows. Onion smell can confuse the carrot fly."},
+ {id:"berries",name:"Berry understory",zones:["berries"],ler:1.3,low:"Strawberries and chives",mid:"Rhubarb and gooseberry, 0.8 to 1.2 m",tall:"Blackcurrant and honeyberry, 1.5 m",note:"A hedge-style layering that uses the whole 1.2 m bed."}];
+const SHOP=[
+ {c:"carrot",n:"Gulrætur, Nantes 5",b:"Mr. Fothergill's",sow:"Directly outdoors from May",plant:"May to June",d:"2–2.5 cm deep",sp:"4–6 cm apart, rows 20–40 cm",u:"https://gardheimar.is/product/gulraetur-nantes-5-2/"},
+ {c:"greens",n:"Rósakál, Brussels sprouts Igor (organic)",b:"Johnsons",sow:"March to April",plant:"May to June",d:"",sp:"45–70 cm apart, rows 50–60 cm",u:"https://gardheimar.is/product/rosakal-napoleon-f1/"},
+ {c:"greens",n:"Spergilkál, broccoli Green Sprouting",b:"Mr. Fothergill's",sow:"About mid April",plant:"May to June",d:"",sp:"40–50 cm apart, rows 40–45 cm",u:"https://gardheimar.is/product/spergilkal-green-sprouting/"},
+ {c:"allium",n:"Vorlaukur, spring onion Spring White Lisabon",b:"Mr. Fothergill's",sow:"January to February",plant:"End of May",d:"8–10 cm (as the page states)",sp:"10–15 cm apart, rows 30–40 cm",u:"https://gardheimar.is/product/vorlaukur-spring-white-lisabon/"},
+ {c:"allium",n:"Rauðlaukur, red onion Red Baron",b:"Johnsons",sow:"Indoors from January",plant:"June",d:"",sp:"Not given in cm",u:"https://gardheimar.is/product/raudlaukur-onion/"},
+ {c:"beans",n:"Sykurbaunir, climbing French bean Blue Lake (a snap bean, not a dry bean)",b:"Not stated",sow:"From early April, or direct in June",plant:"",d:"",sp:"45 cm apart",u:"https://gardheimar.is/product/sykurbaunir-climbing-french-bean/"},
+ {c:"beet",n:"Beðja, Beta vulgaris White Silver 2",b:"Mr. Fothergill's",sow:"Months not stated",plant:"",d:"1 cm deep",sp:"12 cm apart, rows 40 cm",u:"https://gardheimar.is/product/bedja-white-silver-2/"},
+ {c:"berries",n:"Rabarbari, rhubarb Victoria",b:"Johnsons",sow:"Months not stated",plant:"",d:"5 cm deep",sp:"100 cm apart",u:"https://gardheimar.is/product/rabarbari-victoria/"}];
+/* ---------- settings ---------- */
+const S=window.SET;
+const save=()=>{try{localStorage.setItem(SKEY,JSON.stringify(S))}catch(e){}};
+const fmt=n=>Math.round(n).toLocaleString("en-GB");
+/* ---------- model ---------- */
+const BASE={people:2.5,land:4260,crop:2510,kcal:2400,hours:2000,setup:[5350,10050],run:[435,825]};
+function model(){
+ const guilds=GUILDS.filter(g=>S.layered&&S.guilds[g.id]!==false);
+ let saved=0;guilds.forEach(g=>g.zones.forEach(z=>{const gz=ZB[z];if(gz)saved+=gz.w*gz.h*(1-1/g.ler)/LS}));
+ const savedShare=Math.min(.2,saved/BASE.crop);
+ const fish=S.fishing/100,veg=S.vegan?1.06:1;
+ const perPerson=BASE.crop/BASE.people*(S.kcal/BASE.kcal);
+ let crop=perPerson*S.people*veg*(1-fish)*(1-savedShare);
+ if(S.river)crop*=.97;
+ const total=crop*BASE.land/BASE.crop*(S.river?1.03:1);
+ const cover=Math.min(1.5,S.land/total);
+ const hours=BASE.hours*(crop/BASE.crop)*(S.vegan?.96:1)*(S.river?.93:1)+fish*1000;
+ return {crop,total,cover,hours,saved:Math.round(saved),savedShare,setup:BASE.setup.map(v=>v*(total/BASE.land)),run:BASE.run.map(v=>v*(total/BASE.land)*(S.vegan?.9:1)),kcalYr:S.kcal*S.people*365*(1-0)/1e6,usable:S.land}
+}
+/* ---------- sections ---------- */
+const css=document.createElement("style");css.textContent=`
+.calc{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+@media(min-width:900px){.calc{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}}
+.panelbox{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+.panelbox h3{font-size:18px;margin-bottom:10px}
+.fld{display:flex;flex-direction:column;gap:3px;margin:0 0 12px;font-size:14px}
+.fld label,.fld .l{font-weight:600}.fld small{color:var(--muted)}
+.fld input[type=number],.fld select,.fld input[type=text]{height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:0 10px;font:inherit;min-width:0;width:100%}
+.fld input[type=range]{width:100%;height:36px;accent-color:var(--lava)}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600}.chk input{width:22px;height:22px;accent-color:var(--lava)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:700}
+.btn.pri{background:var(--lava);color:#fff;border-color:var(--lava)}
+.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.res div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.res b{display:block;font:700 22px/1.15 var(--f-d)}.res span{font-size:12.5px;color:var(--muted)}
+.res .bad b{color:var(--lava)}
+.verdict{margin:12px 0 0;font-weight:600}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th,.tbl td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+.tbl-wrap{overflow-x:auto}
+.layer{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:700;color:#fff}
+.layer.low{background:#6a8f3f}.layer.mid{background:#2f8190}.layer.tall{background:#8a4d7a}
+.guilds{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px}
+.guild{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px}
+.guild h3{font-size:16px}.guild ul{margin:8px 0;padding-left:0;list-style:none;font-size:14px}
+.guild li{margin:3px 0}.guild .ler{font:700 13px var(--f-d);color:var(--lava)}
+.shop{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.shop a.card{display:block;text-decoration:none;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px}
+.shop a.card:hover{border-color:var(--lava)}.shop small{display:block;color:var(--muted)}
+.site-svg{width:100%;height:auto;max-height:520px;background:color-mix(in srgb,var(--c-sow) 10%,var(--surface));border:1px solid var(--line);border-radius:10px;touch-action:none}
+.note{font-size:13px;color:var(--muted);margin:6px 0}
+.mp{background:rgba(12,20,15,.7);border-radius:10px;padding:8px 10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px}
+.mp input{height:38px;border-radius:8px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.12);color:#fff;padding:0 8px;width:104px;font:inherit}
+.mp button{height:38px;border-radius:8px;border:1px solid rgba(255,255,255,.5);background:var(--lava);color:#fff;font-weight:700;padding:0 12px}
+@media print{#walk,#cal,#land,.top .kpis,#scrim,#panel,.noprint,.viewer{display:none!important}body{background:#fff}.blk{break-inside:avoid-page;padding:12px 0!important}}
+`;document.head.appendChild(css);
+const calcSec=el(`<section class="blk" id="calc"><div class="wrap"><h2>Plan your own garden</h2>
+<p class="sub">Set your household and land. The numbers below, the map and the 3D walk all follow. Iceland is the only country for now.</p>
+<div class="calc"><div class="panelbox"><h3>Your inputs</h3>
+<div class="fld"><label for="in-loc">Location</label><select id="in-loc"><option value="IS">Iceland (Reykjavik climate, 64°N)</option></select><small>More countries come later.</small></div>
+<div class="row2"><div class="fld"><label for="in-people">People</label><input type="number" id="in-people" min="1" max="12" step="0.5"></div>
+<div class="fld"><label for="in-kcal">kcal per person a day</label><input type="number" id="in-kcal" min="1600" max="3600" step="50"></div></div>
+<div class="row2"><div class="fld"><label for="in-width">Garden width, m</label><input type="number" id="in-width" min="30" max="200" step="1"><small>Length follows from the area.</small></div><div class="fld"><label>Length, m</label><input type="text" id="in-len" readonly></div></div>
+<div class="fld"><label for="in-land">Land limit, m²</label><input type="number" id="in-land" min="3000" max="20000" step="100"><small>3,000 m² is the smallest map I can lay out.</small></div>
+<label class="chk"><input type="checkbox" id="in-vegan"> Vegan: no hens or eggs, more beans and oilseed</label>
+<div class="fld"><label for="in-fish">Calories from fishing: <b id="fishv"></b></label><input type="range" id="in-fish" min="0" max="25" step="1"><small>Only if you can legally and reliably fish. It cuts crop land but adds hours.</small></div>
+<label class="chk"><input type="checkbox" id="in-layer"> Use layered planting (low, middle, tall in one square metre)</label>
+<label class="chk"><input type="checkbox" id="in-river"> A river runs past the land</label>
+<details class="fld" id="sizes"><summary class="l">Custom crop block sizes</summary><p class="note">Each slider changes a block's share of the same plot, so a bigger block means smaller others. 100% is the plan.</p><div id="sizelist"></div><p class="note" id="sizecov"></p></details>
+<div class="btnrow"><button class="btn pri" id="apply">Apply to map and 3D</button><button class="btn" id="reset">Reset to the Reykjavik plan</button></div></div>
+<div class="panelbox"><h3>What it takes</h3><div class="res" id="res"></div><p class="verdict" id="verdict"></p><p class="note" id="mnote"></p></div></div>
+<div class="calc" style="margin-top:18px"><div class="panelbox"><h3>Site: house, road, river</h3><p class="note">Drag the house, road and river to any side of the plot. The gate stays on the south fence.</p><svg class="site-svg" id="site" role="img" aria-label="Site plan"></svg>
+<div class="btnrow"><button class="btn" id="mirror">Mirror the crop layout</button></div></div>
+<div class="panelbox noprint"><h3>Save, load, share</h3>
+<div class="fld"><label for="sv-name">Garden name</label><input type="text" id="sv-name" value="My garden" maxlength="40"></div>
+<div class="btnrow"><button class="btn pri" id="sv-save">Save garden</button><button class="btn" id="sv-export">Export file</button><button class="btn" id="sv-pdf">Export as PDF</button></div>
+<div class="fld" style="margin-top:12px"><label for="sv-list">Saved gardens on this device</label><select id="sv-list"></select></div>
+<div class="btnrow"><button class="btn" id="sv-load">Load</button><button class="btn" id="sv-del">Delete</button><label class="btn" style="display:inline-flex;align-items:center">Import file<input type="file" id="sv-file" accept=".json,application/json" hidden></label></div>
+<p class="note" id="sv-msg" role="status"></p></div></div></div></section>`);
+const hdr=document.querySelector("header.top");hdr.parentNode.insertBefore(calcSec,hdr.nextSibling);
+const $i=id=>document.getElementById(id);
+function bind(){
+ $i("in-people").value=S.people;$i("in-kcal").value=S.kcal;$i("in-land").value=S.land;$i("in-width").value=S.width;$i("in-vegan").checked=S.vegan;$i("in-fish").value=S.fishing;$i("in-layer").checked=S.layered;$i("in-river").checked=S.river;
+}
+function readIn(){
+ const n=(id,a,b,d)=>{const v=parseFloat($i(id).value);return isFinite(v)?Math.min(b,Math.max(a,v)):d};
+ S.people=n("in-people",1,12,S.people);S.kcal=n("in-kcal",1600,3600,S.kcal);S.land=n("in-land",3000,20000,S.land);S.width=n("in-width",30,200,S.width);
+ S.vegan=$i("in-vegan").checked;S.fishing=+$i("in-fish").value;S.layered=$i("in-layer").checked;S.river=$i("in-river").checked;
+}
+const SZ=["potato","barley","oil","beans","swede","carrot","beet","greens","allium","squash","berries"];
+function sizeList(){$i("sizelist").innerHTML=SZ.map(id=>`<div class="fld"><label for="sz-${id}">${esc(ALL[id].name.split(" (")[0])}: <b id="szv-${id}">${Math.round((S.sizes[id]||1)*100)}%</b></label><input type="range" id="sz-${id}" min="40" max="220" step="5" value="${Math.round((S.sizes[id]||1)*100)}"></div>`).join("");
+ SZ.forEach(id=>$i("sz-"+id).addEventListener("input",e=>{S.sizes[id]=+e.target.value/100;$i("szv-"+id).textContent=e.target.value+"%";save();paint()}))}
+function sizeCover(){const g=GRS_BASE,tot=Object.keys(g).reduce((a,k)=>a+g[k]*(S.sizes[k]||1),0),t0=Object.keys(g).reduce((a,k)=>a+g[k],0);let s=0,p=0;SZ.forEach(id=>{const eff=(S.sizes[id]||1)/(tot/t0);s+=ALL[id].pct*eff;p+=ALL[id].pct});return s/p}
+function paint(){
+ $i("fishv").textContent=S.fishing+"%";
+ const m=model(),ok=m.cover>=1;
+ const t=(b,s,c)=>`<div class="${c||""}"><b>${b}</b><span>${s}</span></div>`;
+ $i("res").innerHTML=t(fmt(m.total)+" m²","Land needed in total")+t(fmt(m.crop)+" m²","Of that, growing beds")+t(Math.round(Math.min(m.cover,1.5)*100)+"%","Of your need your land covers",ok?"":"bad")+t(fmt(m.hours)+" h","Work a year, about "+(m.hours/365).toFixed(1)+" h a day")+t(fmt(m.setup[0])+"–"+fmt(m.setup[1])+" thousand ISK","Set-up, one time")+t(fmt(m.run[0])+"–"+fmt(m.run[1])+" thousand ISK","Running cost a year")+(S.layered?t(fmt(m.saved)+" m²","Saved by layered planting"):"");
+ $i("verdict").textContent=ok?`Your ${fmt(S.land)} m² is enough, with ${fmt((m.cover-1)*100)}% to spare.`:`Your ${fmt(S.land)} m² covers about ${Math.round(m.cover*100)}% of the calories. You would need about ${fmt(m.total-S.land)} m² more, or turn on fishing and layering.`;
+ const sc=sizeCover();$i("sizecov").textContent=`With these block sizes the crops give ${Math.round(sc*100)}% of the plan's calories per square metre of plot, so your land covers about ${Math.round(Math.min(m.cover,1.5)*sc*100)}%.`;$i("mnote").textContent="Scaled from the Reykjavik plan: 4,260 m² for 2.5 people at 2,400 kcal. Fishing, layering and vegan figures are planning estimates, not measured yields.";
+}
+["in-people","in-kcal","in-land","in-width","in-vegan","in-fish","in-layer","in-river"].forEach(id=>$i(id).addEventListener("input",()=>{readIn();paint();save();drawSite()}));
+$i("apply").addEventListener("click",()=>{readIn();save();location.reload()});
+$i("reset").addEventListener("click",()=>{localStorage.removeItem(SKEY);location.reload()});
+$i("mirror").addEventListener("click",()=>{S.mirror=!S.mirror;save();location.reload()});
+/* ---------- site editor ---------- */
+const site=$i("site");
+function drawSite(){
+ const m=45,vw=PW+2*m,vh=PH+2*m;site.setAttribute("viewBox",`${-m} ${-m} ${vw} ${vh}`);
+ const side=(s,p,off,w,l)=>{ // rectangle near a side
+  if(s==="S")return {x:p*PW-l/2,y:PH+off,w:l,h:w};if(s==="N")return {x:p*PW-l/2,y:-off-w,w:l,h:w};
+  if(s==="E")return {x:PW+off,y:p*PH-l/2,w:w,h:l};return {x:-off-w,y:p*PH-l/2,w:w,h:l}};
+ let h=`<rect x="0" y="0" width="${PW}" height="${PH}" fill="#5d8a58" opacity=".55" stroke="#2f4a2f" stroke-width=".6"></rect><rect x="${GX-1.5}" y="${PH-.6}" width="3" height="1.2" fill="#7a5a30"></rect><text x="${PW/2}" y="${PH/2}" text-anchor="middle" font-size="7" fill="#fff">${fmt(S.land)} m² garden</text>`;
+ const road=side(S.road.side,.5,S.road.side==="S"?S.house.side==="S"?32:12:10,6,S.road.side==="N"||S.road.side==="S"?PW+2*m:PH+2*m);
+ h+=`<g data-drag="road" style="cursor:grab"><rect x="${road.x}" y="${road.y}" width="${road.w}" height="${road.h}" fill="#555" opacity=".85"></rect><text x="${road.x+road.w/2}" y="${road.y+road.h/2+1.5}" text-anchor="middle" font-size="4" fill="#fff">road</text></g>`;
+ if(S.river){const r=side(S.riverSide,.5,S.riverSide===S.road.side?22:14,9,S.riverSide==="N"||S.riverSide==="S"?PW+2*m:PH+2*m);h+=`<g data-drag="river" style="cursor:grab"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="#4f9fd8" opacity=".85"></rect><text x="${r.x+r.w/2}" y="${r.y+r.h/2+1.5}" text-anchor="middle" font-size="4" fill="#fff">river</text></g>`}
+ const hs=side(S.house.side,S.house.pos,S.house.side==="S"?10:8,8,11);
+ h+=`<g data-drag="house" style="cursor:grab"><rect x="${hs.x}" y="${hs.y}" width="${hs.w}" height="${hs.h}" fill="#e8e4da" stroke="#b03a2e" stroke-width="1.2"></rect><text x="${hs.x+hs.w/2}" y="${hs.y+hs.h/2+1.5}" text-anchor="middle" font-size="4">house</text></g>`;
+ site.innerHTML=h;
+}
+let dragK=null;
+site.addEventListener("pointerdown",e=>{const g=e.target.closest("[data-drag]");if(!g)return;dragK=g.dataset.drag;site.setPointerCapture(e.pointerId)});
+site.addEventListener("pointermove",e=>{if(!dragK)return;const pt=site.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(site.getScreenCTM().inverse());
+ const dx=(q.x-PW/2)/(PW/2+45),dz=(q.y-PH/2)/(PH/2+45);let s=Math.abs(dx)>Math.abs(dz)?(dx>0?"E":"W"):(dz>0?"S":"N");
+ if(dragK==="river"){S.riverSide=s}else{const o=dragK==="house"?S.house:S.road;o.side=s;if(dragK==="house")o.pos=Math.min(.92,Math.max(.08,s==="N"||s==="S"?q.x/PW:q.y/PH))}drawSite()});
+site.addEventListener("pointerup",()=>{if(dragK){dragK=null;save();$i("sv-msg").textContent="Moved. Press Apply to map and 3D to see it in the walk."}});
+/* ---------- saves ---------- */
+const loadSaves=()=>{try{return JSON.parse(localStorage.getItem(VKEY)||"{}")}catch(e){return{}}};
+function listSaves(){const s=loadSaves();$i("sv-list").innerHTML=Object.keys(s).map(k=>`<option>${esc(k)}</option>`).join("")||"<option value=''>None yet</option>"}
+const msg=t=>{$i("sv-msg").textContent=t};
+$i("sv-save").addEventListener("click",()=>{const n=$i("sv-name").value.trim()||"My garden",s=loadSaves();s[n]={set:JSON.parse(JSON.stringify(S)),date:new Date().toISOString()};try{localStorage.setItem(VKEY,JSON.stringify(s));msg(`Saved "${n}" on this device.`)}catch(e){msg("This page cannot store data here. Use Export file instead.")}listSaves()});
+$i("sv-load").addEventListener("click",()=>{const s=loadSaves(),k=$i("sv-list").value;if(!s[k])return msg("Nothing to load.");Object.assign(S,s[k].set);save();location.reload()});
+$i("sv-del").addEventListener("click",()=>{const s=loadSaves(),k=$i("sv-list").value;delete s[k];try{localStorage.setItem(VKEY,JSON.stringify(s))}catch(e){}listSaves();msg("Deleted.")});
+$i("sv-export").addEventListener("click",()=>{const blob=new Blob([JSON.stringify({app:"iceland-garden",v:1,name:$i("sv-name").value,set:S},null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=($i("sv-name").value.replace(/[^\w\- ]/g,"")||"garden")+".garden.json";document.body.appendChild(a);a.click();a.remove();msg("Exported. If nothing downloaded, your browser blocked it here.")});
+$i("sv-file").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const j=JSON.parse(t);if(j.app!=="iceland-garden"||!j.set)throw 0;Object.assign(S,j.set);save();location.reload()}catch(x){msg("That file is not an Iceland garden export.")}})});
+$i("sv-pdf").addEventListener("click",()=>{msg("In the print window choose Save as PDF.");setTimeout(()=>window.print(),100)});
+/* ---------- rows and layers + shop ---------- */
+function rowsHTML(){
+ const rs=Object.keys(ROWS).map(id=>{const r=ROWS[id],c=ALL[id];if(!c)return"";const ppm=10000/(r[0]*r[1]);const kgm=parseFloat(c.yld)||0;
+  const bedRows=Math.floor((120-10)/r[0])+1;
+  return `<tr><td>${esc(c.name)}</td><td><span class="layer ${r[2]}">${r[2]}</span></td><td>${r[0]} × ${r[1]} cm</td><td>${r[1]>2?ppm.toFixed(ppm<10?1:0):"drilled"}</td><td>${r[1]>2?bedRows:"-"}</td><td>${esc(r[3])}</td></tr>`}).join("");
+ const gs=GUILDS.map(g=>`<div class="guild"><h3>${esc(g.name)}</h3><span class="ler">Land equivalent ratio ${g.ler.toFixed(2)}: ${Math.round((1-1/g.ler)*100)}% less land</span><ul><li><span class="layer tall">tall</span> ${esc(g.tall)}</li><li><span class="layer mid">mid</span> ${esc(g.mid)}</li><li><span class="layer low">low</span> ${esc(g.low)}</li></ul><small class="note">${esc(g.note)} Applies to: ${g.zones.map(z=>esc(ALL[z].name.split(" ")[0])).join(", ")}.</small></div>`).join("");
+ return `<section class="blk" id="rows"><div class="wrap"><h2>Rows and layers</h2><p class="sub">The plan lays out beds 1.2 m wide with rows across them, using the spacing printed on Icelandic seed packets. Planting low, middle and tall crops in the same bed raises the yield per square metre.</p>
+<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Crop</th><th>Layer</th><th>Row × plant</th><th>Plants per m²</th><th>Rows in a 1.2 m bed</th><th>Note</th></tr></thead><tbody>${rs}</tbody></table></div>
+<div class="guilds">${gs}</div><p class="note">Land equivalent ratios here are planning assumptions inside the 1.1 to 1.4 range often reported for good intercrops. I have not found Icelandic trial data, so treat the savings as targets to test in year one. Layering is switched on or off in the calculator above.</p></div></section>`}
+function shopHTML(){
+ const cards=SHOP.map(s=>{const first=ST.find(x=>x.c===s.c&&(x.t==="indoor"||x.t==="sow"));const plan=first?`${fmtMD(first.a)} to ${fmtMD(first.b)}`:"";
+  return `<a class="card" href="${s.u}" target="_blank" rel="noopener"><b>${esc(s.n)}</b><small>${esc(s.b)} · Garðheimar, Reykjavik</small><small>Packet: sow ${esc(s.sow)}${s.plant?`; plant out ${esc(s.plant)}`:""}</small><small>${esc([s.d,s.sp].filter(Boolean).join(" · "))}</small>${plan?`<small>This plan, ${esc(ALL[s.c].name.split(" ")[0].toLowerCase())}: ${plan}</small>`:""}</a>`}).join("");
+ return `<section class="blk" id="shop"><div class="wrap"><h2>Seeds you can buy in Iceland</h2><p class="sub">Real products from Garðheimar's online vegetable seed range. Sowing, planting and spacing are as printed on each product page. None of the pages I could read show a price or a harvest date, so harvest follows the plan's calendar.</p><div class="shop">${cards}</div>
+<p class="note">Not found as seed on the pages I could read: swede, kale, peas, field beans, potato tubers, barley and oilseed. Barley and oil crops come through the Agricultural University's variety lists and Land og skógur's seed testing, and potatoes are sold as seed tubers in spring. Garðheimar lists 42 vegetable seed products across three pages, and I read only the ones above.</p></div></section>`}
+const crops=document.getElementById("crops");crops.parentNode.insertBefore(el(rowsHTML()),crops);crops.parentNode.insertBefore(el(shopHTML()),crops);
+/* panel shop block */
+const oldSeed=seedBlock;seedBlock=function(id){let h=oldSeed(id);const s=SHOP.filter(x=>x.c===id);if(s.length)h+=`<div><h3>Buy in Iceland</h3><div class="stl">${s.map(x=>`<div><b><a href="${x.u}" target="_blank" rel="noopener">${esc(x.n)}</a></b><small>${esc(x.b)}: sow ${esc(x.sow)}${x.plant?`, plant out ${esc(x.plant)}`:""} · ${esc(x.sp)}</small></div>`).join("")}</div></div>`;const r=ROWS[id];if(r)h+=`<div><h3>Rows and layers</h3><div class="stl"><div><b>${r[0]} × ${r[1]} cm, ${r[2]} layer</b><small>${esc(r[3])}</small></div></div></div>`;return h};
+/* ---------- online play ---------- */
+const FB={apiKey:"AIzaSyDA3t2MeOfc-uRcdqjam29mSgm0hFgDI84",authDomain:"iceland-garden.firebaseapp.com",databaseURL:"https://iceland-garden-default-rtdb.europe-west1.firebasedatabase.app",projectId:"iceland-garden",storageBucket:"iceland-garden.firebasestorage.app",messagingSenderId:"960442640919",appId:"1:960442640919:web:504da8e40635da961b4a52"};
+const MP={ctx:null,on:false,id:Math.random().toString(36).slice(2,10),remote:{},db:null,ref:null,last:0};
+window.__mpHook=c=>{MP.ctx=c};
+function load(src){return new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>no(new Error("load "+src));document.head.appendChild(s)})}
+async function mpConnect(name,room,setStatus){
+ try{
+  if(!window.firebase){await load("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js");await load("https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js")}
+  if(!firebase.apps.length)firebase.initializeApp(FB);
+  MP.db=firebase.database();room=(room||"public").toLowerCase().replace(/[^a-z0-9-]/g,"").slice(0,24)||"public";
+  MP.ref=MP.db.ref(`rooms/${room}/players/${MP.id}`);MP.ref.onDisconnect().remove();
+  MP.players=MP.db.ref(`rooms/${room}/players`);MP.name=(name||"Gardener").slice(0,16);
+  MP.players.on("value",snap=>{const v=snap.val()||{},now=Date.now();MP.data=v;let n=0;Object.keys(v).forEach(k=>{if(k!==MP.id&&now-v[k].t<30000)n++});setStatus(`Online in room "${room}": ${n} other${n===1?"":"s"} here`)});
+  MP.on=true;mpSend(true);
+ }catch(e){console.error(e);setStatus("Could not reach the online service from this page. Try the GitHub Pages version.");MP.on=false}
+}
+function mpSend(force){if(!MP.on||!MP.ctx)return;const now=performance.now();if(!force&&now-MP.last<150)return;MP.last=now;const P=MP.ctx.P;MP.ref.set({x:+P.x.toFixed(2),z:+P.z.toFixed(2),yaw:+P.yaw.toFixed(2),t:Date.now(),name:MP.name}).catch(()=>{})}
+function avatar(T,scene,name){const g=new T.Group();const body=new T.Mesh(new T.CylinderGeometry(.28,.32,1.1,10),new T.MeshLambertMaterial({color:new T.Color().setHSL(Math.random(),.6,.5)}));body.position.y=.75;const head=new T.Mesh(new T.SphereGeometry(.24,10,8),new T.MeshLambertMaterial({color:0xf0cfa8}));head.position.y=1.55;
+ const c=document.createElement("canvas");c.width=256;c.height=64;const x=c.getContext("2d");x.font="700 30px sans-serif";x.textAlign="center";x.fillStyle="rgba(10,20,14,.75)";x.fillRect(8,8,240,48);x.fillStyle="#fff";x.fillText(name,128,43);
+ const sp=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false}));sp.scale.set(2.4,.6,1);sp.position.y=2.2;g.add(body,head,sp);scene.add(g);return g}
+window.__mpTick=function(dt){if(!MP.on||!MP.ctx||!MP.data)return;const {THREE:T,scene}=MP.ctx;mpSend(false);const now=Date.now();
+ Object.keys(MP.data).forEach(k=>{if(k===MP.id)return;const d=MP.data[k];if(now-d.t>30000){if(MP.remote[k]){scene.remove(MP.remote[k]);delete MP.remote[k]}return}
+  let a=MP.remote[k];if(!a){a=MP.remote[k]=avatar(T,scene,d.name||"Gardener");a.position.set(d.x,0,d.z)}
+  a.position.x+=(d.x-a.position.x)*Math.min(1,dt*6);a.position.z+=(d.z-a.position.z)*Math.min(1,dt*6);a.rotation.y=d.yaw});
+ Object.keys(MP.remote).forEach(k=>{if(!MP.data[k]){scene.remove(MP.remote[k]);delete MP.remote[k]}})};
+const bar=el(`<div class="mp noprint" id="mpbar"><input id="mp-name" placeholder="Your name" maxlength="16" aria-label="Your name"><input id="mp-room" placeholder="Room" maxlength="24" value="public" aria-label="Room"><button id="mp-go">Play online</button><span id="mp-st">Offline</span></div>`);
+const v3=document.getElementById("v3d");if(v3){const top=v3.querySelector(".v-top");top&&top.appendChild(bar);
+ bar.querySelector("#mp-go").addEventListener("click",()=>{mpConnect(bar.querySelector("#mp-name").value,bar.querySelector("#mp-room").value,t=>bar.querySelector("#mp-st").textContent=t)});}
+const GRS_BASE={barley:550,rot:643.5,potato:715,oil:440,beans:330,swede:180,carrot:120,berries:120,beet:72,allium:48,greens:180,infra:250,squash:100};
+sizeList();$i("in-len").value=Math.round(PH);bind();paint();drawSite();listSaves();
+})();
+
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+const host=document.getElementById("v3d"),msg=document.getElementById("v-msg");
+let started=false,visible=false;
+const fail=t=>{msg.textContent=t;msg.style.display="flex"};
+const io=new IntersectionObserver(es=>{visible=es[0].isIntersecting;if(visible&&!started){started=true;try{start()}catch(e){console.error(e);fail("The 3D view could not start on this device. The 2D land map below shows the same layout.")}}},{threshold:.05});
+io.observe(host);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const D=(m,d)=>CUM[m-1]+d;
+const mdOf=doy=>md(new Date(2027,0,doy,12));
+function start(){
+ const THREE=window.THREE;
+ if(!THREE){fail("The 3D library did not load. Check your connection and reload the page.");return}
+ const cv=host.querySelector("canvas");
+ const R=new THREE.WebGLRenderer({canvas:cv,antialias:true,powerPreference:"high-performance"});
+ R.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+ R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFShadowMap;
+ const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(62,1,.1,2200);cam.rotation.order="YXZ";
+ const st={doy:209,playing:false,speedI:1,hourI:1,mode:"preview",run:false,bird:false,applied:-9};
+ const SPEEDS=[[3,"3 d/s"],[7,"1 wk/s"],[14,"2 wk/s"],[30,"1 mo/s"]];
+ const HOURS=[8,13.5,18.5,22.5],HN=["Morning","Midday","Evening","Late"];
+ const P={x:GX,y:1.65,z:IN.z+IN.h-2,yaw:0,pitch:-.05,vy:0};
+ const dummy=new THREE.Object3D(),tc=new THREE.Color(),tc2=new THREE.Color(),WHITE=new THREE.Color(1,1,1);
+ const rnd=mulberry(99);
+ /* ---- textures ---- */
+ function tex(size,fn,rx,ry){const c=document.createElement("canvas");c.width=c.height=size;fn(c.getContext("2d"),size);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx||1,ry||rx||1);return t}
+ const speck=(n,lo,hi,a)=>(g,s)=>{g.fillStyle="#fff";g.fillRect(0,0,s,s);for(let i=0;i<n;i++){const v=Math.floor(lo+Math.random()*(hi-lo));g.fillStyle=`rgba(${v},${v},${v},${a})`;const w=1+Math.random()*3;g.fillRect(Math.random()*s,Math.random()*s,w,w)}};
+ const grassTex=tex(256,speck(2400,150,235,.5),260),gravelTex=tex(256,speck(1800,120,230,.7),IN.w/2.5,IN.h/2.5),soilTex=tex(128,speck(900,130,230,.6),2);
+ const stalkTex=tex(128,(g,s)=>{g.fillStyle="#fff";g.fillRect(0,0,s,s);for(let i=0;i<260;i++){const v=170+Math.random()*80|0;g.fillStyle=`rgba(${v},${v},${v},.55)`;g.fillRect(Math.random()*s,0,1+Math.random()*1.5,s)}},3);
+ /* ---- ground ---- */
+ const grassMat=new THREE.MeshLambertMaterial({map:grassTex,color:0x6a9a4a});
+ const ground=new THREE.Mesh(new THREE.CircleGeometry(900,48),grassMat);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+ const band=new THREE.Mesh(new THREE.PlaneGeometry(PW,PH),new THREE.MeshLambertMaterial({map:grassTex,color:0x4a6b3a}));band.rotation.x=-Math.PI/2;band.position.set(PW/2,.015,PH/2);band.receiveShadow=true;scene.add(band);
+ const gravelMat=new THREE.MeshLambertMaterial({map:gravelTex,color:0xb8af97});
+ const gravel=new THREE.Mesh(new THREE.PlaneGeometry(IN.w,IN.h),gravelMat);gravel.rotation.x=-Math.PI/2;gravel.position.set(IN.x+IN.w/2,.03,IN.z+IN.h/2);gravel.receiveShadow=true;scene.add(gravel);
+ /* ---- beds ---- */
+ const beds=[];ZN.forEach(z=>z.beds.forEach(b=>beds.push({z:z.id,kind:z.kind,b})));
+ const soil=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial({map:soilTex}),beds.length);soil.receiveShadow=true;
+ beds.forEach((q,i)=>{dummy.position.set(q.b.x+q.b.w/2,.09,q.b.z+q.b.h/2);dummy.scale.set(q.b.w,.18,q.b.h);dummy.rotation.set(0,0,0);dummy.updateMatrix();soil.setMatrixAt(i,dummy.matrix);soil.setColorAt(i,WHITE)});
+ scene.add(soil);
+ const slabG=new THREE.BoxGeometry(1,1,1);slabG.translate(0,.5,0);
+ const slabIdx=beds.map((q,i)=>["barley","oil","rot"].includes(q.z)?i:-1).filter(i=>i>=0);
+ const slab=new THREE.InstancedMesh(slabG,new THREE.MeshLambertMaterial({map:stalkTex}),slabIdx.length);slab.receiveShadow=true;slab.castShadow=false;scene.add(slab);
+ const SLABH={barley:1,oil:1.1,rot:.6};
+ /* ---- plants ---- */
+ const geoI=new THREE.IcosahedronGeometry(.5,0);geoI.translate(0,.5,0);
+ const geoK=new THREE.ConeGeometry(.5,1,5);geoK.translate(0,.5,0);
+ const geoC=new THREE.CylinderGeometry(.5,.35,1,5);geoC.translate(0,.5,0);
+ const PDEF=[["potato",geoI,.6,.55,.75,.5],["beans",geoC,.34,1.1,.6,.5],["swede",geoI,.4,.35,.4,.4],["carrot",geoK,.3,.3,.3,.35],["beet",geoI,.34,.3,.3,.35],["greens",geoI,.62,.6,.6,.6],["allium",geoK,.13,.4,.25,.25],["squash",geoI,1.1,.5,.9,1.2],["berries",geoI,1,1,1,1.2]];
+ const PS=PDEF.map(([crop,geo,w,h,rs,ps])=>{
+  const zn=ZB[crop];const pos=[];
+  zn.beds.forEach(b=>{const nr=Math.max(1,Math.floor(b.w/rs)),np=Math.max(1,Math.floor((b.h-.4)/ps));
+   for(let i=0;i<nr;i++)for(let j=0;j<np;j++)pos.push({x:b.x+(i+.5)*b.w/nr+(rnd()-.5)*.1,z:b.z+.2+(j+.5)*(b.h-.4)/np+(rnd()-.5)*.1,r:rnd(),s:.85+rnd()*.3,j:.88+rnd()*.2,ry:rnd()*6.28})});
+  const mesh=new THREE.InstancedMesh(geo,new THREE.MeshLambertMaterial({}),pos.length);mesh.castShadow=false;mesh.frustumCulled=false;mesh.setColorAt(0,WHITE);scene.add(mesh);
+  return {crop,mesh,pos,w,h,kf:crop};
+ });
+ const sq=PS.find(p=>p.crop==="squash"),bb=PS.find(p=>p.crop==="berries");
+ const fruitDef=[[sq,0xe0872a,.22,1,[[9,1],[9,15],[10,8],[10,12]]],[bb,0xc02a3a,.07,4,[[7,10],[7,25],[9,5],[9,15]]]];
+ const FR=fruitDef.map(([ps,col,r,per,win])=>{const geo=new THREE.IcosahedronGeometry(r,0);const n=ps.pos.length*per;const mesh=new THREE.InstancedMesh(geo,new THREE.MeshLambertMaterial({color:col}),n);mesh.frustumCulled=false;scene.add(mesh);
+  const off=[];ps.pos.forEach(p=>{for(let k=0;k<per;k++)off.push({x:p.x+(rnd()-.5)*(per>1?.7:.6),z:p.z+(rnd()-.5)*(per>1?.7:.6),y:per>1?.35+rnd()*.5:.2,r:rnd()})});
+  return {mesh,off,win:win.map(a=>D(a[0],a[1]))}});
+ /* growth keyframes: month, day, height 0-1, colour, visible share */
+ const K=(a)=>a.map(([m,d,h,c,v])=>({t:D(m,d),h,c:new THREE.Color(c),v}));
+ const KF={
+  potato:K([[1,1,0,"#4f8f3a",0],[5,24,0,"#4f8f3a",0],[6,5,.1,"#4f8f3a",1],[7,5,.7,"#3f8a3a",1],[8,1,1,"#3a8238",1],[8,25,.95,"#6d8a35",1],[9,5,.85,"#8a7a3a",1],[10,8,.6,"#7a6038",0],[12,31,0,"#7a6038",0]]),
+  barley:K([[1,1,.06,"#76764f",1],[3,20,.1,"#6a8a45",1],[4,15,.15,"#5f8a40",1],[4,25,.15,"#5f8a40",0],[5,24,0,"#7fb04a",0],[5,26,.05,"#7fb04a",1],[6,20,.35,"#6aa83e",1],[7,20,.8,"#7fa83a",1],[8,15,1,"#c9b44a",1],[9,5,1,"#d9b84a",1],[9,25,.9,"#d9b84a",1],[9,26,.08,"#b9a45a",1],[10,20,.08,"#b9a45a",1],[10,21,.1,"#4d7a3a",1],[11,15,.1,"#5c7a45",1],[12,31,.06,"#76764f",1]]),
+  oil:K([[1,1,.06,"#76764f",1],[4,15,.12,"#6a8a45",1],[4,25,.12,"#6a8a45",0],[5,31,0,"#7fb03e",0],[6,1,.05,"#7fb03e",1],[6,25,.5,"#7fb03e",1],[7,10,.8,"#e6d43a",1],[7,31,.9,"#d8c840",1],[8,20,.95,"#8d9a3a",1],[9,10,.95,"#a58f3c",1],[9,25,.9,"#a58f3c",1],[9,26,.06,"#9a8a50",1],[10,20,.06,"#9a8a50",1],[10,21,.1,"#4d7a3a",1],[12,31,.06,"#76764f",1]]),
+  rot:K([[1,1,.06,"#76764f",1],[4,10,.1,"#6a8a45",1],[5,10,.3,"#5f9a45",1],[6,15,.6,"#6aa84a",1],[7,10,.7,"#b07ab0",1],[8,15,.65,"#6aa84a",1],[10,20,.4,"#5f8a45",1],[11,15,.15,"#76764f",1],[12,31,.06,"#76764f",1]]),
+  beans:K([[1,1,0,"#6fb05a",0],[5,14,0,"#6fb05a",0],[5,20,.05,"#6fb05a",1],[6,20,.5,"#4f9a52",1],[7,20,1,"#3f8a4a",1],[8,25,.9,"#4c5a33",1],[9,15,.8,"#2e2a22",1],[9,25,.8,"#2e2a22",0],[12,31,0,"#2e2a22",0]]),
+  swede:K([[1,1,0,"#5a9a4a",0],[6,9,0,"#5a9a4a",0],[6,12,.1,"#5a9a4a",1],[8,1,.6,"#4f9a4a",1],[9,15,.9,"#4f8a4a",1],[10,15,.9,"#4f8a4a",.6],[10,22,.3,"#6a7a4a",0],[12,1,0,"#6a7a4a",0],[12,31,0,"#6a7a4a",0]]),
+  carrot:K([[1,1,0,"#5fa050",0],[6,14,0,"#5fa050",0],[6,20,.1,"#5fa050",1],[8,15,.7,"#5fa050",1],[9,20,.9,"#5a9a4a",1],[9,21,.5,"#7a8a4a",.6],[10,15,.3,"#7a8a4a",0],[12,31,0,"#7a8a4a",0]]),
+  beet:K([[1,1,0,"#6f8a3f",0],[6,9,0,"#6f8a3f",0],[6,12,.1,"#6f8a3f",1],[8,15,.6,"#7a7a45",1],[9,20,.8,"#8a4d4a",1],[10,10,.6,"#8a4d4a",0],[12,31,0,"#8a4d4a",0]]),
+  greens:K([[1,1,0,"#4f9a62",0],[5,19,0,"#4f9a62",0],[5,22,.1,"#4f9a62",1],[7,15,.6,"#3f8a5a",1],[9,1,1,"#2f7a52",1],[10,20,1,"#2f7a52",1],[10,28,.3,"#3a6a52",0],[12,31,0,"#3a6a52",0]]),
+  allium:K([[1,1,.12,"#7fb04a",.8],[4,30,.4,"#7fb04a",.9],[7,15,.7,"#6fa04a",1],[8,10,.8,"#a8a03a",1],[9,1,.7,"#a8a03a",.6],[9,25,0,"#a8a03a",0],[10,9,0,"#7fb04a",0],[10,12,.05,"#7fb04a",1],[10,30,.1,"#7fb04a",1],[12,31,.12,"#7fb04a",.8]]),
+  squash:K([[1,1,.08,"#6fae5a",.8],[3,31,.1,"#6fae5a",.5],[4,10,0,"#6fae5a",0],[5,31,0,"#4a9a4a",0],[6,5,.05,"#4a9a4a",1],[7,10,.5,"#3f8a3a",1],[8,20,1,"#3a7a3a",1],[9,15,1,"#6a8a3a",1],[10,10,.7,"#8a8a3a",0],[10,14,0,"#6fae5a",0],[11,5,.05,"#6fae5a",1],[12,1,.1,"#6fae5a",.8],[12,31,.08,"#6fae5a",.8]]),
+  berries:K([[1,1,.4,"#6b5640",1],[3,31,.4,"#6b5640",1],[4,20,.55,"#7fb04a",1],[6,1,.85,"#4a8a45",1],[7,10,.95,"#3f8a3a",1],[9,15,.95,"#4a8a40",1],[10,10,.85,"#c98a3a",1],[11,10,.45,"#6b5640",1],[12,31,.4,"#6b5640",1]])
+ };
+ const gout={h:0,v:0,c:new THREE.Color()};
+ function grow(crop,doy){const a=KF[crop];let i=0;while(i<a.length-2&&a[i+1].t<=doy)i++;const p=a[i],q=a[i+1],f=q.t===p.t?0:clamp((doy-p.t)/(q.t-p.t),0,1);gout.h=p.h+(q.h-p.h)*f;gout.v=p.v+(q.v-p.v)*f;gout.c.copy(p.c).lerp(q.c,f);return gout}
+ const lerpKF=(arr,doy)=>{let i=0;while(i<arr.length-2&&arr[i+1][0]<=doy)i++;const p=arr[i],q=arr[i+1],f=clamp((doy-p[0])/(q[0]-p[0]),0,1);return p[1]+(q[1]-p[1])*f};
+ const snowF=doy=>lerpKF([[1,.6],[31,.8],[60,.65],[74,.3],[90,0],[330,0],[345,.35],[365,.6]],doy);
+ const GRASS=[[1,"#8a8f78"],[74,"#8f9577"],[115,"#6f9a45"],[160,"#5f9a3a"],[230,"#6a9a40"],[263,"#8a9a40"],[293,"#8a7f45"],[324,"#7a7a62"],[365,"#8a8f78"]].map(([d,c])=>[d,new THREE.Color(c)]);
+ function grassCol(doy,out){let i=0;while(i<GRASS.length-2&&GRASS[i+1][0]<=doy)i++;const p=GRASS[i],q=GRASS[i+1];return out.copy(p[1]).lerp(q[1],clamp((doy-p[0])/(q[0]-p[0]),0,1))}
+ const SOIL=new THREE.Color("#6a5240"),STRAW=new THREE.Color("#b09f5c"),FRESH=new THREE.Color("#4a382b"),SNOW=new THREE.Color("#eaf0f3");
+ const stageAt=(crop,type,v)=>ST.some(s=>s.c===crop&&s.t===type&&inR(v,s.a,s.b));
+ /* fleece and mesh covers */
+ const COV=[["potato",5,10,6,5,.5],["beans",4,20,5,25,.55],["oil",5,5,6,10,.35],["swede",5,20,8,31,.5],["carrot",5,20,8,31,.5],["greens",5,10,8,31,.6]];
+ const covBeds=[];COV.forEach(c=>ZB[c[0]].beds.forEach(b=>covBeds.push({c,b})));
+ const covG=new THREE.BoxGeometry(1,1,1);covG.translate(0,.5,0);
+ const cover=new THREE.InstancedMesh(covG,new THREE.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:.3,depthWrite:false}),covBeds.length);cover.frustumCulled=false;scene.add(cover);
+ /* stakes for beans and berries */
+ const stakePos=[];ZB.beans.beds.forEach(b=>{for(let z=b.z+.5;z<b.z+b.h;z+=3){stakePos.push([b.x+.05,z],[b.x+b.w-.05,z])}});ZB.berries.beds.forEach(b=>{for(let z=b.z+.5;z<b.z+b.h;z+=3)stakePos.push([b.x+b.w/2,z])});
+ const stakeG=new THREE.BoxGeometry(.06,1.4,.06);stakeG.translate(0,.7,0);
+ const stakes=new THREE.InstancedMesh(stakeG,new THREE.MeshLambertMaterial({color:0x8b6b43}),stakePos.length);stakes.castShadow=false;
+ stakePos.forEach((p,i)=>{dummy.position.set(p[0],.18,p[1]);dummy.scale.set(1,1,1);dummy.rotation.set(0,0,0);dummy.updateMatrix();stakes.setMatrixAt(i,dummy.matrix)});scene.add(stakes);
+ /* fence */
+ const postG=new THREE.BoxGeometry(.11,1.35,.11);postG.translate(0,.675,0);
+ const posts=new THREE.InstancedMesh(postG,new THREE.MeshLambertMaterial({color:0x6e5232}),POSTS.length+2);posts.castShadow=true;
+ POSTS.forEach((p,i)=>{dummy.position.set(p[0],0,p[1]);dummy.scale.set(1,1,1);dummy.rotation.set(0,0,0);dummy.updateMatrix();posts.setMatrixAt(i,dummy.matrix)});
+ [GX-1.5,GX+1.5].forEach((x,k)=>{dummy.position.set(x,0,PH);dummy.scale.set(1.8,1.3,1.8);dummy.updateMatrix();posts.setMatrixAt(POSTS.length+k,dummy.matrix)});scene.add(posts);
+ const wp=[];FENCE.forEach(f=>[.35,.75,1.2].forEach(h=>wp.push(f[0],h,f[1],f[2],h,f[3])));
+ const wg=new THREE.BufferGeometry();wg.setAttribute("position",new THREE.Float32BufferAttribute(wp,3));scene.add(new THREE.LineSegments(wg,new THREE.LineBasicMaterial({color:0x8a8a84})));
+ const gate=new THREE.Mesh(new THREE.BoxGeometry(2.9,1.1,.07),new THREE.MeshLambertMaterial({color:0x8b6b43}));gate.position.set(GX-1.5+.2,.65,PH+1.3);gate.rotation.y=-1.2;gate.castShadow=true;scene.add(gate);
+ /* windbreak trees */
+ const trunkG=new THREE.CylinderGeometry(.07,.12,1,5);trunkG.translate(0,.5,0);
+ const trunks=new THREE.InstancedMesh(trunkG,new THREE.MeshLambertMaterial({color:0x6b5340}),TREES.length);trunks.castShadow=true;
+ const crownG=new THREE.IcosahedronGeometry(1,1);crownG.translate(0,1,0);
+ const crowns=new THREE.InstancedMesh(crownG,new THREE.MeshLambertMaterial({}),TREES.length);crowns.castShadow=true;crowns.receiveShadow=false;crowns.setColorAt(0,WHITE);
+ TREES.forEach((t,i)=>{dummy.position.set(t.x,0,t.z);dummy.rotation.set(0,0,0);dummy.scale.set(1,t.h*.55,1);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix)});scene.add(trunks,crowns);
+ const TB=[new THREE.Color("#5d8a58"),new THREE.Color("#7aa85e"),new THREE.Color("#3f6b4a")],TA=[new THREE.Color("#b8a850"),new THREE.Color("#e0b83a"),new THREE.Color("#5a7a3a")],TW=new THREE.Color("#7a6552");
+ /* structures */
+ const M=(c)=>new THREE.MeshLambertMaterial({color:c});
+ const box=(w,h,d,c,x,y,z,cast)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),typeof c==="object"?c:M(c));m.position.set(x,y,z);m.castShadow=cast!==false;m.receiveShadow=true;scene.add(m);return m};
+ const roof=(w,d,rh,c,x,y,z)=>{const sh=new THREE.Shape();sh.moveTo(-w/2-.2,0);sh.lineTo(w/2+.2,0);sh.lineTo(0,rh);sh.closePath();const m=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:d+.4,bevelEnabled:false}),M(c));m.position.set(x,y,z-d/2-.2);m.castShadow=true;scene.add(m);return m};
+ const SB={};STRUCT.forEach(s=>SB[s.t]=s);
+ {const s=SB.cellar,m=new THREE.Mesh(new THREE.SphereGeometry(1,20,10,0,Math.PI*2,0,Math.PI/2),M(0x6f8a52));m.scale.set(s.w/2,1.5,s.h/2);m.position.set(s.x+s.w/2,.1,s.z+s.h/2);m.castShadow=true;m.receiveShadow=true;scene.add(m);
+  box(1.2,1.5,.3,0x6b4a2f,s.x+s.w/2,.75,s.z+s.h-.15)}
+ {const s=SB.shed;box(s.w,2.4,s.h,0xc9b79a,s.x+s.w/2,1.2,s.z+s.h/2);roof(s.w,s.h,.9,0x9a3b2c,s.x+s.w/2,2.4,s.z+s.h/2);box(.1,1.8,1,0x4a3a2a,s.x+s.w/2+.0,.9,s.z+s.h+.02)}
+ {const s=SB.tool;box(s.w,2.2,s.h,0x8b5a3c,s.x+s.w/2,1.1,s.z+s.h/2);roof(s.w,s.h,.8,0x4a6a8a,s.x+s.w/2,2.2,s.z+s.h/2)}
+ {const s=SB.coop;box(s.w,.9,s.h,0xb4533a,s.x+s.w/2,1.05,s.z+s.h/2);roof(s.w,s.h,.55,0x5a4a3a,s.x+s.w/2,1.5,s.z+s.h/2);[[.1,.1],[s.w-.1,.1],[.1,s.h-.1],[s.w-.1,s.h-.1]].forEach(p=>box(.08,.6,.08,0x5a4a3a,s.x+p[0],.3,s.z+p[1]))}
+ {const s=SB.run,eg=new THREE.EdgesGeometry(new THREE.BoxGeometry(s.w,1.8,s.h));const l=new THREE.LineSegments(eg,new THREE.LineBasicMaterial({color:0x777777}));l.position.set(s.x+s.w/2,.9,s.z+s.h/2);scene.add(l);
+  [[0,0],[s.w,0],[0,s.h],[s.w,s.h],[s.w/2,0],[s.w/2,s.h]].forEach(p=>box(.08,1.8,.08,0x6e5232,s.x+p[0],.9,s.z+p[1]))}
+ {const s=SB.compost;for(let i=0;i<3;i++){const x=s.x+i*1.55+s.w/2,z=s.z+s.h/2;box(s.w,.08,.08,0x7a5a38,x,.7,z-s.h/2,false);box(s.w,.08,.08,0x7a5a38,x,.35,z-s.h/2,false);box(.08,.9,s.h,0x7a5a38,x-s.w/2,.45,z);box(.08,.9,s.h,0x7a5a38,x+s.w/2,.45,z);const h=new THREE.Mesh(new THREE.ConeGeometry(.6,.7,6),M(0x4a3626));h.position.set(x,.45,z);scene.add(h)}}
+ {const s=SB.tank;for(let i=0;i<2;i++){const m=box(s.w,1.1,s.h,new THREE.MeshLambertMaterial({color:0xcfe6f2,transparent:true,opacity:.75}),s.x+s.w/2,.65,s.z+i*1.4+s.h/2);}}
+ {const s=SB.wood;for(let i=0;i<4;i++)box(s.w,.3,.25,0x9a7248,s.x+s.w/2,.18+i*.3,s.z+.2+(i%2)*.1)}
+ /* polytunnel */
+ const TN=ZB.squash;
+ {const hw=TN.w/2-.15,hh=3,len=TN.h-.3,sh=new THREE.Shape();sh.absellipse(0,0,hw,hh,0,Math.PI,false,0);sh.lineTo(hw,0);
+  const eg=new THREE.ExtrudeGeometry(sh,{depth:len,bevelEnabled:false,curveSegments:28});
+  const m=new THREE.Mesh(eg,new THREE.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:.26,side:THREE.DoubleSide,depthWrite:false}));m.position.set(TN.x+TN.w/2,.05,TN.z+.15);scene.add(m);
+  const pts=[];const ell=new THREE.EllipseCurve(0,0,hw,hh,0,Math.PI,false,0).getPoints(24);for(let z=0;z<=len+.01;z+=1.5){for(let i=0;i<ell.length-1;i++){pts.push(ell[i].x,ell[i].y,z,ell[i+1].x,ell[i+1].y,z)}}
+  const hg=new THREE.BufferGeometry();hg.setAttribute("position",new THREE.Float32BufferAttribute(pts,3));const hl=new THREE.LineSegments(hg,new THREE.LineBasicMaterial({color:0xdfe6ea}));hl.position.set(TN.x+TN.w/2,.05,TN.z+.15);scene.add(hl)}
+ /* house, outside the gate */
+ const HS=SET.house,RSD=SET.road.side,RVS=SET.riverSide;
+ const HX=HS.side==="E"?PW+14:HS.side==="W"?-14:clamp(PW*HS.pos,6,PW-6),HZ=HS.side==="S"?PH+14:HS.side==="N"?-14:clamp(PH*HS.pos,6,PH-6);
+ const HROT={S:0,N:Math.PI,E:Math.PI/2,W:-Math.PI/2}[HS.side];
+ {const h0=scene.children.length;
+ box(11,5,8,0xe8e4da,0,2.5,0);roof(11,8,2.6,0xb03a2e,0,5,0);
+ var winM=new THREE.MeshLambertMaterial({color:0x334455,emissive:0x000000});
+ [[-3,1.9],[0,1.9],[3,1.9],[-3,4.1],[3,4.1]].forEach(w=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(1.3,1.5),winM);m.position.set(w[0],w[1],-4.02);m.rotation.y=Math.PI;scene.add(m)});
+ box(1.2,2.2,.1,0x7a4a2a,5.2,1.1,-4.02);
+ const hg=new THREE.Group();scene.children.splice(h0).forEach(o=>hg.add(o));hg.position.set(HX,0,HZ);hg.rotation.y=HROT;scene.add(hg)}
+ const pathM=new THREE.Mesh(new THREE.PlaneGeometry(2.4,9),gravelMat);pathM.rotation.x=-Math.PI/2;pathM.position.set(GX,.03,PH+4.5);scene.add(pathM);
+ const stripe=(side,off,w,col,y,mat)=>{const hz=side==="N"||side==="S",L=(hz?PW:PH)+240;const m=new THREE.Mesh(new THREE.PlaneGeometry(hz?L:w,hz?w:L),mat||new THREE.MeshLambertMaterial({color:col}));m.rotation.x=-Math.PI/2;
+  const c={S:[PW/2,PH+off+w/2],N:[PW/2,-off-w/2],E:[PW+off+w/2,PH/2],W:[-off-w/2,PH/2]}[side];m.position.set(c[0],y,c[1]);scene.add(m);return {m,x:c[0],z:c[1],hz,w,L}};
+ stripe(RSD,HS.side===RSD?32:12,6,0x4a4a4e,.04);
+ var RIV=null;if(SET.river){RIV=stripe(RVS,RVS===RSD?22:14,9,0x3f86b8,.05,new THREE.MeshLambertMaterial({color:0x3f86b8,transparent:true,opacity:.88}))}
+ if(window.__mpHook)window.__mpHook({THREE,scene,P});
+ /* hens */
+ const hens=[];{const s=SB.run;for(let i=0;i<4;i++){const g=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(.32,.26,.42),M([0x8a5a3a,0xd8d0c0,0x4a3a30,0xb07a40][i]));body.position.y=.25;const head=new THREE.Mesh(new THREE.BoxGeometry(.12,.16,.12),M(0xb03030));head.position.set(0,.42,-.22);g.add(body,head);g.position.set(s.x+1+rnd()*(s.w-2),0,s.z+1+rnd()*(s.h-2));scene.add(g);hens.push({g,tx:g.position.x,tz:g.position.z,t:0})}}
+ /* labels */
+ const labels=[];
+ function label(text,x,z){const c=document.createElement("canvas");c.width=256;c.height=64;const g=c.getContext("2d");g.font="700 30px sans-serif";g.textAlign="center";g.fillStyle="rgba(10,20,14,.7)";g.fillRect(8,8,240,48);g.fillStyle="#fff";g.fillText(text,128,43);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));sp.scale.set(6.4,1.6,1);sp.position.set(x,4,z);scene.add(sp);labels.push(sp)}
+ ZN.forEach(z=>{const c=ALL[z.id];label(z.id==="rot"?"Rest (green manure)":z.id==="squash"?"Polytunnel":z.id==="infra"?"Cellar, shed, coop":(c.name.length>20?c.name.split(" ")[0]:c.name),z.x+z.w/2,z.z+z.h/2)});
+ /* sky, sun, mountains, clouds, snow */
+ const lat=64.15*Math.PI/180;
+ const skyG=new THREE.SphereGeometry(1500,24,16),skyM=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false,depthWrite:false});
+ skyG.setAttribute("color",new THREE.BufferAttribute(new Float32Array(skyG.attributes.position.count*3),3));const sky=new THREE.Mesh(skyG,skyM);sky.renderOrder=-2;scene.add(sky);
+ const sunD=new THREE.Mesh(new THREE.SphereGeometry(28,12,8),new THREE.MeshBasicMaterial({color:0xfff3c8,fog:false}));scene.add(sunD);
+ const sun=new THREE.DirectionalLight(0xffffff,1);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);const sc=sun.shadow.camera;sc.left=-54;sc.right=54;sc.top=54;sc.bottom=-54;sc.near=1;sc.far=420;sun.shadow.bias=-.0006;sun.target.position.set(PW/2,0,PH/2);scene.add(sun,sun.target);
+ const hemi=new THREE.HemisphereLight(0xbfd8ff,0x5a6a45,.6);scene.add(hemi);
+ scene.fog=new THREE.Fog(0xcfe0f0,120,900);
+ const SKY=[[-12,"#070b18","#10182c"],[-6,"#1b2646","#6a5a78"],[0,"#3c5a96","#f0a070"],[6,"#4f86c8","#f4c9a0"],[20,"#4f8fd8","#c9e0f2"],[50,"#3f86e0","#b8d8f4"]].map(([e,z,h])=>[e,new THREE.Color(z),new THREE.Color(h)]);
+ const zen=new THREE.Color(),hor=new THREE.Color(),HAZE=new THREE.Color("#aab6c2");
+ const MT=(()=>{const N=120,pos=[],col=[],idx=[],cx=PW/2,cz=PH/2,r0=820;for(let i=0;i<=N;i++){const a=i/N*Math.PI*2,x=cx+Math.sin(a)*r0,z=cz-Math.cos(a)*r0;let h=26+30*Math.abs(Math.sin(a*3.1+1))+14*Math.sin(a*9);const nd=Math.min(Math.abs(a),Math.abs(a-Math.PI*2));if(nd<.7)h=95+18*Math.sin(a*14)+(nd<.45?0:-30*(nd-.45)/.25);pos.push(x,-8,z,x,h,z);col.push(.36,.42,.4,.62,.66,.66);if(i<N){const k=i*2;idx.push(k,k+1,k+2,k+1,k+3,k+2)}}
+  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));g.setAttribute("color",new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}));scene.add(m);return {m,col:new Float32Array(col),g}})();
+ const clouds=[];for(let i=0;i<10;i++){const g=new THREE.Group();for(let k=0;k<4;k++){const s=new THREE.Mesh(new THREE.IcosahedronGeometry(26+rnd()*20,1),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.85,fog:false}));s.scale.y=.4;s.position.set(k*30-45,rnd()*8,rnd()*20);g.add(s)}g.position.set(rnd()*1400-700,150+rnd()*60,rnd()*1400-900);scene.add(g);clouds.push(g)}
+ const SN=1400,snowPos=new Float32Array(SN*3);for(let i=0;i<SN;i++){snowPos[i*3]=(rnd()-.5)*90;snowPos[i*3+1]=rnd()*40;snowPos[i*3+2]=(rnd()-.5)*90}
+ const snowG=new THREE.BufferGeometry();snowG.setAttribute("position",new THREE.BufferAttribute(snowPos,3));const snowP=new THREE.Points(snowG,new THREE.PointsMaterial({color:0xffffff,size:.16,transparent:true,opacity:.9}));snowP.frustumCulled=false;scene.add(snowP);
+ /* ---- date-driven updates ---- */
+ function updSky(){
+  const doy=st.doy,dec=23.44*Math.PI/180*Math.sin(2*Math.PI*(doy-81)/365),H=(HOURS[st.hourI]-13.47)*15*Math.PI/180;
+  const sinE=Math.sin(lat)*Math.sin(dec)+Math.cos(lat)*Math.cos(dec)*Math.cos(H),E=Math.asin(clamp(sinE,-1,1)),A=Math.atan2(Math.sin(H),Math.cos(H)*Math.sin(lat)-Math.tan(dec)*Math.cos(lat));
+  const dx=-Math.sin(A)*Math.cos(E),dz=Math.cos(A)*Math.cos(E),dy=Math.sin(E),Ed=E*180/Math.PI;
+  const eff=Math.max(Ed,3);const dirE=Math.max(Ed,0);
+  sun.position.set(PW/2+dx*200,Math.max(dy,.05)*200,PH/2+dz*200);
+  sun.intensity=Ed>0?.25+Math.min(Ed/35,1)*.95:0;sun.castShadow=Ed>1;
+  tc.set(0xffa060).lerp(tc2.set(0xffffff),clamp(Ed/25,0,1));sun.color.copy(tc);
+  const nightK=clamp((Ed+8)/14,0,1);hemi.intensity=.2+.5*nightK;hemi.color.set(0x9db8e8).lerp(tc2.set(0xe8f2ff),nightK);
+  let i=0;while(i<SKY.length-2&&SKY[i+1][0]<=Ed)i++;const p=SKY[i],q=SKY[i+1],f=clamp((Ed-p[0])/(q[0]-p[0]),0,1);
+  zen.copy(p[1]).lerp(q[1],f);hor.copy(p[2]).lerp(q[2],f);const hz=.32*snowF(doy)*clamp(Ed/10,0,1);zen.lerp(HAZE,hz);hor.lerp(HAZE,hz);
+  const pa=skyG.attributes.position,ca=skyG.attributes.color;for(let k=0;k<pa.count;k++){const t=clamp(pa.getY(k)/1500,0,1);tc.copy(hor).lerp(zen,Math.pow(t,.55));ca.setXYZ(k,tc.r,tc.g,tc.b)}ca.needsUpdate=true;
+  scene.fog.color.copy(hor);R.setClearColor(hor);
+  sunD.position.set(PW/2+dx*1300,dy*1300,PH/2+dz*1300);sunD.visible=Ed>-1;
+  const k=clamp(.22+Ed/28,.2,1);MT.m.material.color.setScalar(k);clouds.forEach(c=>c.children.forEach(s=>s.material.color.setScalar(clamp(.3+Ed/22,.3,1))));
+  const wl=Ed<4?1:0;winM.emissive.setHex(wl?0x5a4a20:0x000000);
+  st.Ed=Ed;
+ }
+ function applyDate(){
+  const doy=st.doy,v=mdOf(Math.round(doy)),sn=snowF(doy);st.applied=doy;
+  /* ground and mountains */
+  grassCol(doy,tc);grassMat.color.copy(tc).lerp(SNOW,sn*.85);band.material.color.copy(tc).multiplyScalar(.7).lerp(SNOW,sn*.7);gravelMat.color.set(0xb8af97).lerp(SNOW,sn*.55);
+  const cl=MT.g.attributes.color;for(let i=0;i<MT.col.length/6;i++){const f=clamp(sn+.15,0,1);cl.setXYZ(i*2+1,MT.col[i*6+3]+(.95-MT.col[i*6+3])*f,MT.col[i*6+4]+(.96-MT.col[i*6+4])*f,MT.col[i*6+5]+(.98-MT.col[i*6+5])*f)}cl.needsUpdate=true;
+  /* soil */
+  beds.forEach((q,i)=>{const kind=q.z;tc.copy(SOIL);if(q.kind==="tunnel")tc.multiplyScalar(.8);else if(stageAt(q.z,"cover",v)&&!["barley","oil","rot"].includes(q.z))tc.lerp(STRAW,.75);else if(stageAt(q.z,"prep",v))tc.copy(FRESH);if(q.kind!=="tunnel")tc.lerp(SNOW,sn*.8);soil.setColorAt(i,tc)});soil.instanceColor.needsUpdate=true;
+  /* slabs */
+  slabIdx.forEach((bi,k)=>{const q=beds[bi],g=grow(q.z,doy),show=g.v>.5&&g.h>.01;dummy.position.set(q.b.x+q.b.w/2,.18,q.b.z+q.b.h/2);dummy.rotation.set(0,0,0);dummy.scale.set(q.b.w*.98,show?SLABH[q.z]*g.h:.001,q.b.h*.98);dummy.updateMatrix();slab.setMatrixAt(k,dummy.matrix);tc.copy(g.c).lerp(SNOW,sn*.7);slab.setColorAt(k,tc)});slab.instanceMatrix.needsUpdate=true;slab.instanceColor.needsUpdate=true;
+  /* plants */
+  PS.forEach(ps=>{const g=grow(ps.kf,doy),vis=g.v,h=g.h,col=g.c;ps.pos.forEach((p,i)=>{
+    if(vis<=p.r||h<.02){dummy.scale.set(.0001,.0001,.0001);dummy.position.set(p.x,.18,p.z)}
+    else{const w=ps.w*(.35+.65*h)*p.s,hh=ps.h*h*p.s;dummy.position.set(p.x,.18,p.z);dummy.rotation.set(0,p.ry,0);dummy.scale.set(w,hh,w)}
+    dummy.updateMatrix();ps.mesh.setMatrixAt(i,dummy.matrix);tc.copy(col).multiplyScalar(p.j).lerp(SNOW,sn*.5);ps.mesh.setColorAt(i,tc)});ps.mesh.instanceMatrix.needsUpdate=true;ps.mesh.instanceColor.needsUpdate=true});
+  FR.forEach(fr=>{const w=fr.win;const vv=doy<w[0]?0:doy<w[1]?(doy-w[0])/(w[1]-w[0]):doy<=w[2]?1:doy<w[3]?1-(doy-w[2])/(w[3]-w[2]):0;fr.off.forEach((o,i)=>{if(vv<=o.r*.9){dummy.scale.set(.0001,.0001,.0001)}else dummy.scale.set(1,1,1);dummy.position.set(o.x,.18+o.y,o.z);dummy.rotation.set(0,0,0);dummy.updateMatrix();fr.mesh.setMatrixAt(i,dummy.matrix)});fr.mesh.instanceMatrix.needsUpdate=true});
+  /* covers */
+  covBeds.forEach((q,i)=>{const c=q.c,on=inR(v,c[1]*100+c[2],c[3]*100+c[4]);dummy.position.set(q.b.x+q.b.w/2,.18,q.b.z+q.b.h/2);dummy.rotation.set(0,0,0);dummy.scale.set(q.b.w,on?c[5]:.0001,q.b.h);dummy.updateMatrix();cover.setMatrixAt(i,dummy.matrix)});cover.instanceMatrix.needsUpdate=true;
+  /* trees */
+  const leaf=doy<D(4,25)?0:doy<D(6,1)?(doy-D(4,25))/37:doy<D(10,1)?1:doy<D(11,5)?1-(doy-D(10,1))/35:0,aut=doy<D(9,20)?0:clamp((doy-D(9,20))/30,0,1);
+  TREES.forEach((t,i)=>{const s=.3+.7*leaf;dummy.position.set(t.x,t.h*.45,t.z);dummy.rotation.set(0,0,0);dummy.scale.set(t.r*s,t.h*.5*(.5+.5*leaf),t.r*s);dummy.updateMatrix();crowns.setMatrixAt(i,dummy.matrix);
+   tc.copy(TB[t.sp]).lerp(TA[t.sp],aut).lerp(TW,1-leaf);tc.lerp(SNOW,sn*.3);crowns.setColorAt(i,tc)});crowns.instanceMatrix.needsUpdate=true;crowns.instanceColor.needsUpdate=true;
+  snowP.visible=sn>.25;
+  updSky();hud(true);
+ }
+ /* ---- UI ---- */
+ const $$=id=>document.getElementById(id);
+ const range=$$("t-range"),dateEl=$$("t-date"),info=$$("v-info");
+ function dateLabel(){const d=new Date(2027,0,Math.round(st.doy));return MS[d.getMonth()]+" "+d.getDate()}
+ let hudT=0;
+ function hud(force){const now=performance.now();if(!force&&now-hudT<250)return;hudT=now;dateEl.textContent=dateLabel();range.value=Math.round(st.doy);
+  const d=new Date(2027,0,Math.round(st.doy),12),v=md(d);let t=`<b>${dateLabel()}</b> · ${hm(daylight(d))} daylight · ${st.Ed>0?"":"sun below horizon · "}${frostFree(d)?"frost-free":"frost possible"}`;
+  if(st.mode==="walk"){const z=zoneAt(P.x,P.z);if(z){const c=ALL[z.id];const act=ST.filter(s=>s.c===z.id&&inR(v,s.a,s.b));const s0=act.find(s=>s.t!=="cover")||act[0];t+=`<br>${esc(c.name)}: ${s0?esc(TYPES[s0.t])+", "+esc(s0.n):"resting"}`}else t+=`<br>On the path`}
+  info.innerHTML=t}
+ function setDoy(v,sync){st.doy=((v-1+365)%365)+1;hud(true);if(Math.abs(st.doy-st.applied)>=.5)applyDate();if(sync){cur=mkd(2027,0,Math.round(st.doy));render()}}
+ range.addEventListener("input",()=>setDoy(+range.value,false));
+ range.addEventListener("change",()=>setDoy(+range.value,true));
+ $$("t-play").addEventListener("click",e=>{st.playing=!st.playing;e.currentTarget.innerHTML=st.playing?"&#10074;&#10074;":"&#9654;";if(!st.playing)setDoy(st.doy,true)});
+ $$("t-speed").addEventListener("click",e=>{st.speedI=(st.speedI+1)%SPEEDS.length;e.currentTarget.textContent=SPEEDS[st.speedI][1]});
+ $$("t-speed").textContent=SPEEDS[st.speedI][1];
+ $$("b-light").addEventListener("click",e=>{st.hourI=(st.hourI+1)%HOURS.length;e.currentTarget.textContent=HN[st.hourI];updSky()});
+ const walkOn=()=>{st.mode="walk";host.classList.add("walk","full");document.body.style.overflow="hidden";resize();hud(true)};
+ const walkOff=()=>{st.mode="preview";host.classList.remove("walk","full");document.body.style.overflow="";resize();hud(true)};
+ $$("v-enter").addEventListener("click",walkOn);$$("v-exit").addEventListener("click",walkOff);
+ $$("b-run").addEventListener("click",e=>{st.run=!st.run;e.currentTarget.setAttribute("aria-pressed",st.run)});
+ $$("b-bird").addEventListener("click",e=>{st.bird=!st.bird;e.currentTarget.setAttribute("aria-pressed",st.bird);if(st.bird)P.pitch=-1;else{P.pitch=-.05;if(!pass(P.x,P.z)){P.x=GX;P.z=IN.z+IN.h-2}}});
+ $$("b-gate").addEventListener("click",()=>{P.x=GX;P.z=IN.z+IN.h-2;P.yaw=0;P.pitch=-.05;st.bird=false;$$("b-bird").setAttribute("aria-pressed","false")});
+ $$("b-jump").addEventListener("pointerdown",()=>{if(!st.bird&&P.y<=1.66)P.vy=5.2});
+ /* joystick and look */
+ const joy=$$("joy"),knob=$$("joyk");let jid=null;const jv={x:0,y:0};
+ function joyMove(e){const r=joy.getBoundingClientRect();let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);const m=r.width/2*.7,l=Math.hypot(dx,dy);if(l>m){dx*=m/l;dy*=m/l}jv.x=dx/m;jv.y=dy/m;knob.style.transform=`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`}
+ joy.addEventListener("pointerdown",e=>{jid=e.pointerId;joy.setPointerCapture(e.pointerId);joyMove(e)});
+ joy.addEventListener("pointermove",e=>{if(e.pointerId===jid)joyMove(e)});
+ const jend=e=>{if(e.pointerId===jid){jid=null;jv.x=jv.y=0;knob.style.transform="translate(-50%,-50%)"}};
+ joy.addEventListener("pointerup",jend);joy.addEventListener("pointercancel",jend);
+ let lid=null,lx=0,ly=0,lmv=0,lt=0;
+ cv.addEventListener("pointerdown",e=>{if(st.mode!=="walk")return;lid=e.pointerId;cv.setPointerCapture(e.pointerId);lx=e.clientX;ly=e.clientY;lmv=0;lt=performance.now()});
+ cv.addEventListener("pointermove",e=>{if(e.pointerId!==lid)return;const dx=e.clientX-lx,dy=e.clientY-ly;lx=e.clientX;ly=e.clientY;lmv+=Math.abs(dx)+Math.abs(dy);P.yaw-=dx*.005;P.pitch=clamp(P.pitch-dy*.005,-1.45,1.3)});
+ const rc=new THREE.Raycaster();
+ function tap(e){const r=cv.getBoundingClientRect();rc.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:-((e.clientY-r.top)/r.height)*2+1},cam);const o=rc.ray.origin,d=rc.ray.direction;if(d.y>=-.001)return;const t=-o.y/d.y,z=zoneAt(o.x+d.x*t,o.z+d.z*t);if(z)openPanel(z.id)}
+ cv.addEventListener("pointerup",e=>{if(e.pointerId!==lid)return;lid=null;if(lmv<8&&performance.now()-lt<350)tap(e)});
+ cv.addEventListener("pointercancel",()=>{lid=null});
+ const keys={};addEventListener("keydown",e=>{if(st.mode==="walk"){keys[e.code]=true;if(e.code==="Space"&&!st.bird&&P.y<=1.66)P.vy=5.2;if(e.code==="Escape"&&!$("#panel").classList.contains("open"))walkOff()}});addEventListener("keyup",e=>{keys[e.code]=false});
+ /* collision */
+ const BOXES=[];STRUCT.forEach(s=>{if(s.t==="run"||s.t==="wood")return;const n=s.n||1;for(let i=0;i<n;i++){const x=s.x+(s.t==="compost"?i*1.55:0),z=s.z+(s.t==="tank"?i*1.4:0);BOXES.push([x-.4,z-.4,x+s.w+.4,z+s.h+.4])}});{const sw=HS.side==="E"||HS.side==="W";BOXES.push([HX-(sw?4.4:5.9),HZ-(sw?5.9:4.4),HX+(sw?4.4:5.9),HZ+(sw?5.9:4.4)])}if(RIV)BOXES.push(RIV.hz?[RIV.x-RIV.L/2,RIV.z-RIV.w/2,RIV.x+RIV.L/2,RIV.z+RIV.w/2]:[RIV.x-RIV.w/2,RIV.z-RIV.L/2,RIV.x+RIV.w/2,RIV.z+RIV.L/2]);
+ function pass(x,z){const r=.35,inO=x>0&&x<PW&&z>0&&z<PH;
+  if(inO){const gateOk=Math.abs(x-GX)<1.3&&z>IN.z+IN.h-1;const inIN=x>IN.x+r&&x<IN.x+IN.w-r&&z>IN.z+r&&z<IN.z+IN.h-r;if(!(inIN||gateOk))return false}
+  else{const near=x>-r&&x<PW+r&&z>-r&&z<PH+r;if(near&&!(Math.abs(x-GX)<1.3&&z>PH-.5))return false;if(x<-70||x>PW+70||z<-70||z>PH+70)return false}
+  return !BOXES.some(b=>x>b[0]&&x<b[2]&&z>b[1]&&z<b[3])}
+ /* resize */
+ function resize(){const w=host.clientWidth,h=host.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+ new ResizeObserver(resize).observe(host);resize();
+ /* minimap */
+ renderMap($$("v-mm"),null,false);const dot=$$("v-dot");
+ window.__set3d=d=>{const v=dayOfYear(d);if(Math.abs(v-st.doy)>=1)setDoy(v,false)};
+ /* loop */
+ let last=performance.now(),orbit=.4;const hl=hens;const MPT=dt=>{if(window.__mpTick)try{window.__mpTick(dt)}catch(e){}};
+ function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000);last=t;if(!visible||document.hidden)return;
+  if(st.playing){setDoy(st.doy+dt*SPEEDS[st.speedI][0],false)}
+  if(st.mode==="walk"){
+   const run=st.run||keys.ShiftLeft||keys.ShiftRight;const sp=(st.bird?22:3)*(run?2.3:1);
+   let fx=-jv.y+(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),sx=jv.x+(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
+   const l=Math.hypot(fx,sx);if(l>1){fx/=l;sx/=l}
+   const mx=(-Math.sin(P.yaw)*fx+Math.cos(P.yaw)*sx)*sp*dt,mz=(-Math.cos(P.yaw)*fx-Math.sin(P.yaw)*sx)*sp*dt;
+   if(st.bird){P.x=clamp(P.x+mx,-70,PW+70);P.z=clamp(P.z+mz,-70,PH+70)}else{if(pass(P.x+mx,P.z))P.x+=mx;if(pass(P.x,P.z+mz))P.z+=mz}
+   const gy=st.bird?24:1.65;if(st.bird)P.y+=(gy-P.y)*Math.min(1,dt*3);else{P.vy-=14*dt;P.y+=P.vy*dt;if(P.y<=gy){P.y=gy;P.vy=0}}
+   cam.position.set(P.x,P.y,P.z);cam.rotation.set(P.pitch,P.yaw,0);
+   dot.style.left=clamp((P.x+3)/(PW+6),0,1)*100+"%";dot.style.top=clamp((P.z+3)/(PH+6.5),0,1)*100+"%";
+   labels.forEach(s=>{const d=Math.hypot(s.position.x-P.x,s.position.z-P.z);s.visible=st.bird||d<30;s.position.y=st.bird?7:3.6});
+  }else{orbit+=dt*.05;const r=82;cam.position.set(PW/2+Math.sin(orbit)*r,44,PH/2+Math.cos(orbit)*r+6);cam.lookAt(PW/2,0,PH/2+4);labels.forEach(s=>{s.visible=true;s.position.y=7})}
+  MPT(dt);
+  hl.forEach(h=>{h.t-=dt;if(h.t<=0){const s=SB.run;h.tx=s.x+.8+Math.random()*(s.w-1.6);h.tz=s.z+.8+Math.random()*(s.h-1.6);h.t=2+Math.random()*4}const dx=h.tx-h.g.position.x,dz=h.tz-h.g.position.z,dd=Math.hypot(dx,dz);if(dd>.05){h.g.position.x+=dx/dd*.5*dt;h.g.position.z+=dz/dd*.5*dt;h.g.rotation.y=Math.atan2(dx,dz)+Math.PI}});
+  clouds.forEach(c=>{c.position.x+=dt*3;if(c.position.x>800)c.position.x=-800});
+  if(snowP.visible){const a=snowG.attributes.position;for(let i=0;i<SN;i++){let y=a.getY(i)-dt*2.2;if(y<0)y=40;a.setY(i,y);a.setX(i,a.getX(i)+Math.sin(t*.001+i)*.01)}a.needsUpdate=true;snowP.position.set(cam.position.x,0,cam.position.z)}
+  hud(false);R.render(scene,cam)}
+ setDoy(dayOfYear(cur),false);applyDate();requestAnimationFrame(loop);
+}
+})();
+
+</script>
+</body>
+</html>
