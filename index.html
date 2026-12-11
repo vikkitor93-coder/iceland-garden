@@ -1058,6 +1058,34 @@ bar("rc-m");bar("wd-m");
 document.getElementById("rc-f").onclick=e=>{const f=e.target.dataset.f;if(!f)return;if(f==="vegan")vg=!vg;else meal=f;document.querySelectorAll("#rc-f button").forEach(x=>x.classList.toggle("on",x.dataset.f==="vegan"?vg:x.dataset.f===meal));recipes()};
 recipes();wd()})();
 </script>
+<style>
+.cmb{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;margin:12px 0}
+.cmb>div{border:1px solid var(--line,#c9c6bc);border-radius:12px;padding:14px}
+.cmb h4{margin:0 0 4px;font-size:1rem}.cmb small{display:block;opacity:.78;margin:3px 0}
+.cmb .big{font-size:1.5rem;font-weight:700;color:#c2461d}
+.cmb table{width:100%;font-size:.85rem;border-collapse:collapse}.cmb td{padding:2px 0}.cmb td:last-child{text-align:right}
+</style>
+<script>
+(function(){
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let S;try{S=SEEDS}catch(e){return}
+const MD=a=>["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][a[0]-1]+" "+a[1];
+const num=r=>{const m=String(r[4]).match(/\d+/);return /kg|tray/.test(r[4])?0:(m?+m[0]:0)};
+const idx=n=>S.findIndex(r=>r[1].indexOf(n)===0);
+const GRP=[
+ {t:"Allium day",why:"Onions and leeks need the same warmth and 14 h light, and their sowing windows overlap from 10 to 20 Feb. Sow both on one day on one heat mat.",m:["Onions","Leeks"],when:[[2,10],[2,20]],set:"15–18 °C to germinate, then 10–12 °C, LEDs 14 h"},
+ {t:"Leafy day",why:"Lettuce, kale and cabbage all like 10–16 °C and overlap from 20 Mar to 15 Apr. Sow them together, and split kale and cabbage trays half and half so no tray is left part-empty.",m:["Lettuce","Kale","Cabbage"],when:[[3,20],[4,5]],set:"10–16 °C, LEDs 14 h, one shelf"},
+ {t:"Bean day",why:"Faba beans and peas share deep modules and a cool, bright shelf, so they are sown in one session.",m:["Faba"],when:[[4,1],[4,15]],set:"8–12 °C, bright, harden off 7 days"},
+ {t:"Squash day",why:"Squash needs a heat mat at 18–20 °C and 16 h light. It goes on the warm shelf the onions have just left.",m:["Winter squash"],when:[[4,20],[5,15]],set:"18–20 °C on a heat mat, LEDs 16 h"}];
+const cards=GRP.map(g=>{const rows=g.m.map(n=>S[idx(n)]).filter(Boolean);const pl=rows.reduce((a,r)=>a+num(r),0),tr=rows.reduce((a,r)=>a+r[7],0);
+ return `<div><h4>${esc(g.t)}: ${MD(g.when[0])} to ${MD(g.when[1])}</h4><div class="big">${tr} trays</div><small>${pl?`about ${pl.toLocaleString("en-GB")} seedlings`:""}${rows.length>1?` · ${rows.length} crops, one session`:""}</small>
+<table>${rows.map(r=>`<tr><td>${esc(r[1])}</td><td>${r[7]} trays · ${esc(String(r[4]).replace("about ",""))}</td></tr>`).join("")}</table><small>${esc(g.why)}</small><small>Shelf: ${esc(g.set)}</small></div>`}).join("");
+const allP=S.reduce((a,r)=>a+num(r),0),allT=S.reduce((a,r)=>a+r[7],0);
+const tot=`<div><h4>All indoor work, combined</h4><div class="big">${allP.toLocaleString("en-GB")} seedlings</div><small>${allT} trays sown in total (the trays on the racks at once peak at 37 in April, see the chart). Seed potatoes are chitted in about 48 crates and are not counted here.</small><small>Eight separate sowings become four sowing days (Feb, Mar–Apr, Apr, late Apr–May), plus sprouts all winter and seed potato chitting from mid February.</small></div>`;
+const h=`<h3 style="margin:22px 0 4px">Sow together to save trips</h3><p class="sub" style="margin:0">Crops with overlapping sowing windows and the same conditions are combined into one session. Amounts are summed from the table above.</p><div class="cmb">${cards}${tot}</div>`;
+const el=document.createElement("div");el.innerHTML=h;const a=document.getElementById("seedneeds");a.parentNode.insertBefore(el,a);
+})();
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 (function(){
@@ -1116,6 +1144,22 @@ function start(){
   return {crop,mesh,pos,w,h,kf:crop};
  });
  const sq=PS.find(p=>p.crop==="squash"),bb=PS.find(p=>p.crop==="berries");
+ /* layered planting: extra mid and tall layers on the same beds */
+ const LAYON=window.SET&&window.SET.layered,LG=(window.SET&&window.SET.guilds)||{};
+ const LAYDEF=[["sisters","squash",[["beans",geoC,.32,1.9,"row",1.2,.35],["greens",geoI,.55,.6,"grid",1.7,1.9]]],
+  ["roots","carrot",[["beans",geoC,.16,1.5,"row",.5,.2],["greens",geoK,.22,.7,"grid",.9,1.4]]],
+  ["roots","beet",[["beans",geoC,.16,1.5,"row",.5,.2],["greens",geoK,.22,.7,"grid",.9,1.4]]],
+  ["roots","greens",[["beans",geoC,.16,1.5,"row",.5,.2]]],
+  ["alliums","allium",[["beans",geoC,.13,1.1,"end",1.6,.3]]],
+  ["alliums","swede",[["beans",geoC,.13,1.1,"end",1.6,.3]]],
+  ["berries","berries",[["greens",geoI,.9,.7,"grid",2.4,2.4],["berries",geoI,.3,.2,"grid",.7,.9]]]];
+ const LP=[];
+ if(LAYON)LAYDEF.forEach(([gid,zone,layers])=>{if(LG[gid]===false||!ZB[zone])return;layers.forEach(([kf,geo,w,h,mode,sx,sz])=>{const pos=[];
+  ZB[zone].beds.forEach(b=>{
+   if(mode==="row"){for(let x=b.x+sx/2;x<b.x+b.w;x+=sx)pos.push({x,z:b.z+sz,r:rnd(),s:.9+rnd()*.2,j:.9+rnd()*.15,ry:rnd()*6.28})}
+   else if(mode==="end"){for(let x=b.x+sx/2;x<b.x+b.w;x+=sx)pos.push({x,z:b.z+b.h-sz,r:rnd(),s:.9+rnd()*.2,j:.9+rnd()*.15,ry:rnd()*6.28})}
+   else{for(let x=b.x+sx/2;x<b.x+b.w;x+=sx)for(let z=b.z+sz/2+.3;z<b.z+b.h-.2;z+=sz)pos.push({x:x+(rnd()-.5)*.2,z:z+(rnd()-.5)*.2,r:rnd(),s:.9+rnd()*.2,j:.9+rnd()*.15,ry:rnd()*6.28})}});
+  if(!pos.length)return;const mesh=new THREE.InstancedMesh(geo,new THREE.MeshLambertMaterial({}),pos.length);mesh.frustumCulled=false;mesh.setColorAt(0,WHITE);scene.add(mesh);LP.push({crop:zone,mesh,pos,w,h,kf})})});
  const fruitDef=[[sq,0xe0872a,.22,1,[[9,1],[9,15],[10,8],[10,12]]],[bb,0xc02a3a,.07,4,[[7,10],[7,25],[9,5],[9,15]]]];
  const FR=fruitDef.map(([ps,col,r,per,win])=>{const geo=new THREE.IcosahedronGeometry(r,0);const n=ps.pos.length*per;const mesh=new THREE.InstancedMesh(geo,new THREE.MeshLambertMaterial({color:col}),n);mesh.frustumCulled=false;scene.add(mesh);
   const off=[];ps.pos.forEach(p=>{for(let k=0;k<per;k++)off.push({x:p.x+(rnd()-.5)*(per>1?.7:.6),z:p.z+(rnd()-.5)*(per>1?.7:.6),y:per>1?.35+rnd()*.5:.2,r:rnd()})});
@@ -1258,6 +1302,10 @@ function start(){
   slabIdx.forEach((bi,k)=>{const q=beds[bi],g=grow(q.z,doy),show=g.v>.5&&g.h>.01;dummy.position.set(q.b.x+q.b.w/2,.18,q.b.z+q.b.h/2);dummy.rotation.set(0,0,0);dummy.scale.set(q.b.w*.98,show?SLABH[q.z]*g.h:.001,q.b.h*.98);dummy.updateMatrix();slab.setMatrixAt(k,dummy.matrix);tc.copy(g.c).lerp(SNOW,sn*.7);slab.setColorAt(k,tc)});slab.instanceMatrix.needsUpdate=true;slab.instanceColor.needsUpdate=true;
   /* plants */
   PS.forEach(ps=>{const g=grow(ps.kf,doy),vis=g.v,h=g.h,col=g.c;ps.pos.forEach((p,i)=>{
+    if(vis<=p.r||h<.02){dummy.scale.set(.0001,.0001,.0001);dummy.position.set(p.x,.18,p.z)}
+    else{const w=ps.w*(.35+.65*h)*p.s,hh=ps.h*h*p.s;dummy.position.set(p.x,.18,p.z);dummy.rotation.set(0,p.ry,0);dummy.scale.set(w,hh,w)}
+    dummy.updateMatrix();ps.mesh.setMatrixAt(i,dummy.matrix);tc.copy(col).multiplyScalar(p.j).lerp(SNOW,sn*.5);ps.mesh.setColorAt(i,tc)});ps.mesh.instanceMatrix.needsUpdate=true;ps.mesh.instanceColor.needsUpdate=true});
+  LP.forEach(ps=>{const g=grow(ps.kf,doy),vis=g.v,h=g.h,col=g.c;ps.pos.forEach((p,i)=>{
     if(vis<=p.r||h<.02){dummy.scale.set(.0001,.0001,.0001);dummy.position.set(p.x,.18,p.z)}
     else{const w=ps.w*(.35+.65*h)*p.s,hh=ps.h*h*p.s;dummy.position.set(p.x,.18,p.z);dummy.rotation.set(0,p.ry,0);dummy.scale.set(w,hh,w)}
     dummy.updateMatrix();ps.mesh.setMatrixAt(i,dummy.matrix);tc.copy(col).multiplyScalar(p.j).lerp(SNOW,sn*.5);ps.mesh.setColorAt(i,tc)});ps.mesh.instanceMatrix.needsUpdate=true;ps.mesh.instanceColor.needsUpdate=true});
